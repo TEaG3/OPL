@@ -1,0 +1,54 @@
+name: TEa.G3 OPL engine build
+
+on:
+  push:
+    branches: [integration/teag3-ul-autoboot]
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/opl.c"
+      - "src/supportbase.c"
+      - "src/bdmsupport.c"
+      - "include/**"
+      - "Makefile"
+      - ".github/workflows/teag3-ul-autoboot.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ghcr.io/ps2homebrew/ps2homebrew:main
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure Git checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Build OPL engine
+        run: |
+          set -euo pipefail
+          make --trace clean release
+          set -e
+          mkdir -p dist/teag3-opl-engine
+          cp OPNPS2LD-*.ELF dist/teag3-opl-engine/OPNPS2LD.ELF
+          cp LICENSE README.md dist/teag3-opl-engine/
+          cat > dist/teag3-opl-engine/TEAG3-UL-AUTOBOOT.txt <<'EOF'
+          TEa.G3 OPL companion engine
+
+          UL direct boot arguments:
+            OPNPS2LD.ELF ul:<name> <serial> <CD|DVD> bdm [mass0..mass4]
+
+          The UL name and serial must match an entry in ul.cfg on the selected
+          mass device. This launcher extension is intended for a TEa.G3-managed
+          USB source. The standard OPL device browser remains available when
+          the direct-boot metadata is absent or invalid.
+          EOF
+
+      - name: Upload OPL engine artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: teag3-opl-engine
+          path: dist/teag3-opl-engine/
