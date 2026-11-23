@@ -3333,6 +3333,10 @@ static int autoLoadUSBExtremeEntry(const char *requestedName, const char *startu
     while (fread(&item, sizeof(item), 1, f) == 1) {
         memcpy(itemName, item.name, UL_GAME_NAME_MAX);
         itemName[UL_GAME_NAME_MAX] = '\0';
+        // UL names are fixed-width fields. Trim display padding for the CLI
+        // comparison, but preserve the original bytes in game->name for CRC/path generation.
+        for (int j = UL_GAME_NAME_MAX - 1; j >= 0 && itemName[j] == ' '; j--)
+            itemName[j] = '\0';
         memcpy(itemStartup, item.startup, GAME_STARTUP_MAX);
         itemStartup[GAME_STARTUP_MAX] = '\0';
 
