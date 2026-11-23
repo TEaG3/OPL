@@ -30,7 +30,12 @@ jobs:
       - name: Build OPL engine
         run: |
           set -euo pipefail
+          # Generate the C translation table/header explicitly before compiling any UI source.
+          bash ./download_lwNBD.sh
+          make -B languages
+          test -s include/lang_autogen.h
           make --trace clean release
+          test -s include/lang_autogen.h
           set -e
           mkdir -p dist/teag3-opl-engine
           cp OPNPS2LD-*.ELF dist/teag3-opl-engine/OPNPS2LD.ELF
