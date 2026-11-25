@@ -1,0 +1,86 @@
+name: Arabic OPL validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Makefile'
+      - 'src/**'
+      - 'include/**'
+      - 'lng_src/**'
+      - 'lng_tmpl/**'
+      - 'lang_compiler.py'
+      - 'lng_pack.sh'
+      - '.github/workflows/arabic-validation.yml'
+  pull_request:
+    paths:
+      - 'Makefile'
+      - 'src/**'
+      - 'include/**'
+      - 'lng_src/**'
+      - 'lng_tmpl/**'
+      - 'lang_compiler.py'
+      - 'lng_pack.sh'
+      - '.github/workflows/arabic-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-elf:
+    name: Build PlayStation 2 ELF
+    runs-on: ubuntu-latest
+    container: ghcr.io/ps2homebrew/ps2homebrew:main
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Prepare Git metadata
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git fetch --prune --unshallow
+
+      - name: Clean and build release
+        run: make --trace clean release
+
+      - name: Upload OPL build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arabic-OPL-ELF
+          path: |
+            PS2L-*.ELF
+            PS2L-*.ZIP
+          if-no-files-found: error
+
+  build-arabic-language:
+    name: Build Arabic language pack
+    runs-on: ubuntu-latest
+    container: ghcr.io/ps2homebrew/ps2homebrew:main
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Prepare Git metadata
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git fetch --prune --unshallow
+
+      - name: Compile language files
+        run: make --trace languages
+
+      - name: Package and verify Arabic font
+        shell: bash
+        run: |
+          bash lng_pack.sh
+          archive="$(find . -maxdepth 1 -type f -name 'OPNPS2LD-LANGS-*.zip' -print -quit)"
+          test -n "$archive"
+          unzip -l "$archive" | grep -E 'Arabic-[^/]*/lang_Arabic\\.lng'
+          unzip -l "$archive" | grep -E 'Arabic-[^/]*/font_Arabic\\.ttf'
+
+      - name: Upload Arabic language package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arabic-OPL-Language-Pack
+          path: OPNPS2LD-LANGS-*.zip
+          if-no-files-found: error
