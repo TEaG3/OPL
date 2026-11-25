@@ -1474,7 +1474,8 @@ void guiDrawSubMenuHints(void)
 
 static void guiRenderArabicDeveloperCredit(void)
 {
-    if (lngGetGuiValue() == 0 || strcmp(lngGetValue(), "Arabic") != 0)
+    const char *activeLanguage = lngGetValue();
+    if (lngGetGuiValue() == 0 || activeLanguage == NULL || strcmp(activeLanguage, "Arabic") != 0)
         return;
 
     const char *credit = "تعريب المطور العراقي TEa.G3";
@@ -1482,7 +1483,7 @@ static void guiRenderArabicDeveloperCredit(void)
     if (width > screenWidth - 20)
         width = screenWidth - 20;
     int x = (screenWidth - width) / 2;
-    int y = gTheme->usedHeight - 54;
+    int y = gTheme->usedHeight - 84;
 
     rmDrawRect(x, y, width, 34, GS_SETREG_RGBA(0x00, 0x00, 0x00, 0xA0));
     fntRenderString(gTheme->fonts[0], screenWidth / 2, y + 7, ALIGN_CENTER, width - 16, 26, credit, gTheme->textColor);
