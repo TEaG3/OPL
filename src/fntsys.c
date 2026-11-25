@@ -13,6 +13,8 @@
 #include "include/atlas.h"
 
 #include <sys/types.h>
+#include <stdlib.h>
+#include <string.h>
 #include <ft2build.h>
 
 #include FT_FREETYPE_H
@@ -556,6 +558,10 @@ static void fntRenderGlyph(fnt_glyph_cache_entry_t *glyph, int pen_x, int pen_y)
 #ifndef __RTL
 int fntRenderString(int id, int x, int y, short aligned, size_t width, size_t height, const char *string, u64 colour)
 {
+    char *shapedString = fntShapeArabicText(string);
+    if (shapedString)
+        string = shapedString;
+
     // wait for font lock to unlock
     WaitSema(gFontSemaId);
     font_t *font = &fonts[id];
@@ -656,6 +662,225 @@ static int isWeak(u32 character)
 {
     return (((character >= 0x0000 && character <= 0x0040) || (character >= 0x005B && character <= 0x0060) || (character >= 0x007B && character <= 0x00BF) || (character >= 0x00D7 && character <= 0x00F7) || (character >= 0x02B9 && character <= 0x02FF) || (character >= 0x2000 && character <= 0x2BFF)) ? 1 : 0);
 }
+
+
+/*
+ * OPL's RTL renderer reverses the glyph order, but FreeType's simple
+ * FT_Load_Char path does not apply OpenType Arabic shaping. Convert Arabic
+ * letters to their Unicode presentation forms so they join correctly.
+ */
+#ifdef __RTL
+#define ARABIC_JOIN_NONE  0
+#define ARABIC_JOIN_RIGHT 1
+#define ARABIC_JOIN_DUAL  2
+
+typedef struct
+{
+    uint32_t codepoint;
+    uint32_t isolated, final, initial, medial;
+    unsigned char joining;
+} arabic_shape_t;
+
+static const arabic_shape_t arabicShapes[] = {
+    {0x0621, 0xFE80, 0,      0,      0,      ARABIC_JOIN_NONE},
+    {0x0622, 0xFE81, 0xFE82, 0,      0,      ARABIC_JOIN_RIGHT},
+    {0x0623, 0xFE83, 0xFE84, 0,      0,      ARABIC_JOIN_RIGHT},
+    {0x0624, 0xFE85, 0xFE86, 0,      0,      ARABIC_JOIN_RIGHT},
+    {0x0625, 0xFE87, 0xFE88, 0,      0,      ARABIC_JOIN_RIGHT},
+    {0x0626, 0xFE89, 0xFE8A, 0xFE8B, 0xFE8C, ARABIC_JOIN_DUAL},
+    {0x0627, 0xFE8D, 0xFE8E, 0,      0,      ARABIC_JOIN_RIGHT},
+    {0x0628, 0xFE8F, 0xFE90, 0xFE91, 0xFE92, ARABIC_JOIN_DUAL},
+    {0x0629, 0xFE93, 0xFE94, 0,      0,      ARABIC_JOIN_RIGHT},
+    {0x062A, 0xFE95, 0xFE96, 0xFE97, 0xFE98, ARABIC_JOIN_DUAL},
+    {0x062B, 0xFE99, 0xFE9A, 0xFE9B, 0xFE9C, ARABIC_JOIN_DUAL},
+    {0x062C, 0xFE9D, 0xFE9E, 0xFE9F, 0xFEA0, ARABIC_JOIN_DUAL},
+    {0x062D, 0xFEA1, 0xFEA2, 0xFEA3, 0xFEA4, ARABIC_JOIN_DUAL},
+    {0x062E, 0xFEA5, 0xFEA6, 0xFEA7, 0xFEA8, ARABIC_JOIN_DUAL},
+    {0x062F, 0xFEA9, 0xFEAA, 0,      0,      ARABIC_JOIN_RIGHT},
+    {0x0630, 0xFEAB, 0xFEAC, 0,      0,      ARABIC_JOIN_RIGHT},
+    {0x0631, 0xFEAD, 0xFEAE, 0,      0,      ARABIC_JOIN_RIGHT},
+    {0x0632, 0xFEAF, 0xFEB0, 0,      0,      ARABIC_JOIN_RIGHT},
+    {0x0633, 0xFEB1, 0xFEB2, 0xFEB3, 0xFEB4, ARABIC_JOIN_DUAL},
+    {0x0634, 0xFEB5, 0xFEB6, 0xFEB7, 0xFEB8, ARABIC_JOIN_DUAL},
+    {0x0635, 0xFEB9, 0xFEBA, 0xFEBB, 0xFEBC, ARABIC_JOIN_DUAL},
+    {0x0636, 0xFEBD, 0xFEBE, 0xFEBF, 0xFEC0, ARABIC_JOIN_DUAL},
+    {0x0637, 0xFEC1, 0xFEC2, 0xFEC3, 0xFEC4, ARABIC_JOIN_DUAL},
+    {0x0638, 0xFEC5, 0xFEC6, 0xFEC7, 0xFEC8, ARABIC_JOIN_DUAL},
+    {0x0639, 0xFEC9, 0xFECA, 0xFECB, 0xFECC, ARABIC_JOIN_DUAL},
+    {0x063A, 0xFECD, 0xFECE, 0xFECF, 0xFED0, ARABIC_JOIN_DUAL},
+    {0x0640, 0x0640, 0x0640, 0x0640, 0x0640, ARABIC_JOIN_DUAL},
+    {0x0641, 0xFED1, 0xFED2, 0xFED3, 0xFED4, ARABIC_JOIN_DUAL},
+    {0x0642, 0xFED5, 0xFED6, 0xFED7, 0xFED8, ARABIC_JOIN_DUAL},
+    {0x0643, 0xFED9, 0xFEDA, 0xFEDB, 0xFEDC, ARABIC_JOIN_DUAL},
+    {0x0644, 0xFEDD, 0xFEDE, 0xFEDF, 0xFEE0, ARABIC_JOIN_DUAL},
+    {0x0645, 0xFEE1, 0xFEE2, 0xFEE3, 0xFEE4, ARABIC_JOIN_DUAL},
+    {0x0646, 0xFEE5, 0xFEE6, 0xFEE7, 0xFEE8, ARABIC_JOIN_DUAL},
+    {0x0647, 0xFEE9, 0xFEEA, 0xFEEB, 0xFEEC, ARABIC_JOIN_DUAL},
+    {0x0648, 0xFEED, 0xFEEE, 0,      0,      ARABIC_JOIN_RIGHT},
+    {0x0649, 0xFEEF, 0xFEF0, 0,      0,      ARABIC_JOIN_RIGHT},
+    {0x064A, 0xFEF1, 0xFEF2, 0xFEF3, 0xFEF4, ARABIC_JOIN_DUAL},
+    {0x0671, 0xFB50, 0xFB51, 0,      0,      ARABIC_JOIN_RIGHT},
+    {0x067E, 0xFB56, 0xFB57, 0xFB58, 0xFB59, ARABIC_JOIN_DUAL},
+    {0x0686, 0xFB7A, 0xFB7B, 0xFB7C, 0xFB7D, ARABIC_JOIN_DUAL},
+    {0x0688, 0xFB88, 0xFB89, 0,      0,      ARABIC_JOIN_RIGHT},
+    {0x0698, 0xFB8A, 0xFB8B, 0,      0,      ARABIC_JOIN_RIGHT},
+    {0x06A9, 0xFB8E, 0xFB8F, 0xFB90, 0xFB91, ARABIC_JOIN_DUAL},
+    {0x06AF, 0xFB92, 0xFB93, 0xFB94, 0xFB95, ARABIC_JOIN_DUAL},
+    {0x06C0, 0xFBA4, 0xFBA5, 0,      0,      ARABIC_JOIN_RIGHT},
+    {0x06C1, 0xFBA6, 0xFBA7, 0xFBA8, 0xFBA9, ARABIC_JOIN_DUAL},
+    {0x06CC, 0xFBFC, 0xFBFD, 0xFBFE, 0xFBFF, ARABIC_JOIN_DUAL},
+    {0x06D2, 0xFBAE, 0xFBAF, 0,      0,      ARABIC_JOIN_RIGHT},
+};
+
+static const arabic_shape_t *fntFindArabicShape(uint32_t codepoint)
+{
+    size_t i;
+    for (i = 0; i < sizeof(arabicShapes) / sizeof(arabicShapes[0]); ++i) {
+        if (arabicShapes[i].codepoint == codepoint)
+            return &arabicShapes[i];
+    }
+    return NULL;
+}
+
+static int fntArabicIsTransparent(uint32_t codepoint)
+{
+    return ((codepoint >= 0x0610 && codepoint <= 0x061A) ||
+            (codepoint >= 0x064B && codepoint <= 0x065F) ||
+            codepoint == 0x0670 ||
+            (codepoint >= 0x06D6 && codepoint <= 0x06ED));
+}
+
+static void fntEncodeUTF8(uint32_t codepoint, char **output)
+{
+    if (codepoint < 0x80) {
+        *(*output)++ = (char)codepoint;
+    } else if (codepoint < 0x800) {
+        *(*output)++ = (char)(0xC0 | (codepoint >> 6));
+        *(*output)++ = (char)(0x80 | (codepoint & 0x3F));
+    } else if (codepoint < 0x10000) {
+        *(*output)++ = (char)(0xE0 | (codepoint >> 12));
+        *(*output)++ = (char)(0x80 | ((codepoint >> 6) & 0x3F));
+        *(*output)++ = (char)(0x80 | (codepoint & 0x3F));
+    } else {
+        *(*output)++ = (char)(0xF0 | (codepoint >> 18));
+        *(*output)++ = (char)(0x80 | ((codepoint >> 12) & 0x3F));
+        *(*output)++ = (char)(0x80 | ((codepoint >> 6) & 0x3F));
+        *(*output)++ = (char)(0x80 | (codepoint & 0x3F));
+    }
+}
+
+/* Returns NULL for text without Arabic or when temporary allocation fails. */
+static char *fntShapeArabicText(const char *string)
+{
+    if (!string || !*string)
+        return NULL;
+
+    size_t length = strlen(string);
+    if (length > 8192)
+        return NULL;
+
+    int hasArabic = 0;
+    const unsigned char *scan = (const unsigned char *)string;
+    for (; *scan; ++scan) {
+        if (*scan >= 0xD8 && *scan <= 0xDB) {
+            hasArabic = 1;
+            break;
+        }
+    }
+    if (!hasArabic)
+        return NULL;
+
+    uint32_t *codepoints = (uint32_t *)malloc((length + 1) * sizeof(uint32_t));
+    char *shaped = (char *)malloc(length + 1);
+    if (!codepoints || !shaped) {
+        free(codepoints);
+        free(shaped);
+        return NULL;
+    }
+
+    uint32_t utf8State = UTF8_ACCEPT, codepoint = 0;
+    size_t count = 0, i;
+    const char *p;
+    for (p = string; *p; ++p) {
+        if (!utf8Decode(&utf8State, &codepoint, *p))
+            codepoints[count++] = codepoint;
+    }
+
+    for (i = 0; i < count; ++i) {
+        /* Lam-Alef is a single glyph in Arabic presentation-form fonts. */
+        if (codepoints[i] == 0x0644 && i + 1 < count) {
+            uint32_t alef = codepoints[i + 1];
+            uint32_t isolated = 0, final = 0;
+            if (alef == 0x0622) {
+                isolated = 0xFEF5;
+                final = 0xFEF6;
+            } else if (alef == 0x0623) {
+                isolated = 0xFEF7;
+                final = 0xFEF8;
+            } else if (alef == 0x0625) {
+                isolated = 0xFEF9;
+                final = 0xFEFA;
+            } else if (alef == 0x0627) {
+                isolated = 0xFEFB;
+                final = 0xFEFC;
+            }
+
+            if (isolated) {
+                size_t previous = i;
+                while (previous > 0 && fntArabicIsTransparent(codepoints[previous - 1]))
+                    --previous;
+                const arabic_shape_t *previousShape =
+                    previous > 0 ? fntFindArabicShape(codepoints[previous - 1]) : NULL;
+
+                codepoints[i] = (previousShape && previousShape->joining == ARABIC_JOIN_DUAL) ? final : isolated;
+                memmove(&codepoints[i + 1], &codepoints[i + 2], (count - i - 2) * sizeof(uint32_t));
+                --count;
+                continue;
+            }
+        }
+
+        const arabic_shape_t *current = fntFindArabicShape(codepoints[i]);
+        if (!current)
+            continue;
+
+        size_t previous = i;
+        while (previous > 0 && fntArabicIsTransparent(codepoints[previous - 1]))
+            --previous;
+
+        size_t next = i + 1;
+        while (next < count && fntArabicIsTransparent(codepoints[next]))
+            ++next;
+
+        const arabic_shape_t *previousShape =
+            previous > 0 ? fntFindArabicShape(codepoints[previous - 1]) : NULL;
+        const arabic_shape_t *nextShape =
+            next < count ? fntFindArabicShape(codepoints[next]) : NULL;
+
+        int joinsPrevious = (previousShape && previousShape->joining == ARABIC_JOIN_DUAL &&
+                             current->joining != ARABIC_JOIN_NONE);
+        int joinsNext = (current->joining == ARABIC_JOIN_DUAL && nextShape &&
+                         nextShape->joining != ARABIC_JOIN_NONE);
+
+        if (joinsPrevious && joinsNext && current->medial)
+            codepoints[i] = current->medial;
+        else if (joinsPrevious && current->final)
+            codepoints[i] = current->final;
+        else if (joinsNext && current->initial)
+            codepoints[i] = current->initial;
+        else if (current->isolated)
+            codepoints[i] = current->isolated;
+    }
+
+    char *output = shaped;
+    for (i = 0; i < count; ++i)
+        fntEncodeUTF8(codepoints[i], &output);
+    *output = '\0';
+
+    free(codepoints);
+    return shaped;
+}
+#endif
+
 
 static void fntRenderSubRTL(font_t *font, const char *startRTL, const char *string, fnt_glyph_cache_entry_t *glyph, int x, int y)
 {
@@ -795,7 +1020,9 @@ int fntRenderString(int id, int x, int y, short aligned, size_t width, size_t he
         fntRenderSubRTL(font, startRTL, string, glyphRTL, pen_xRTL, y);
     }
 
-    return rmUnScaleX(pen_x);
+    int result = rmUnScaleX(pen_x);
+    free(shapedString);
+    return result;
 }
 #endif
 
@@ -858,6 +1085,11 @@ void fntFitString(int id, char *string, size_t width)
 
 int fntCalcDimensions(int id, const char *str)
 {
+#ifdef __RTL
+    char *shapedString = fntShapeArabicText(str);
+    if (shapedString)
+        str = shapedString;
+#endif
     int w = 0;
 
     WaitSema(gFontSemaId);
@@ -894,5 +1126,8 @@ int fntCalcDimensions(int id, const char *str)
         w += glyph->shx >> 6;
     }
 
+#ifdef __RTL
+    free(shapedString);
+#endif
     return w;
 }
