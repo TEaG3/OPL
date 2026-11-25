@@ -32,6 +32,77 @@ latin_only = sorted(
     and not re.search(r"[\u0600-\u06FF]", value)
 )
 
+def font_has_codepoint(font_data: bytes, codepoint: int) -> bool:
+    """Check TrueType cmap format 4/12 without adding a fontTools dependency."""
+    def u16(offset: int) -> int:
+        return int.from_bytes(font_data[offset:offset + 2], "big")
+
+    def u32(offset: int) -> int:
+        return int.from_bytes(font_data[offset:offset + 4], "big")
+
+    cmap_offset = None
+    for index in range(u16(4)):
+        record = 12 + index * 16
+        if font_data[record:record + 4] == b"cmap":
+            cmap_offset = u32(record + 8)
+            break
+    if cmap_offset is None:
+        return False
+
+    for index in range(u16(cmap_offset + 2)):
+        record = cmap_offset + 4 + index * 8
+        subtable = cmap_offset + u32(record + 4)
+        format_id = u16(subtable)
+
+        if format_id == 12:
+            for group_index in range(u32(subtable + 12)):
+                group = subtable + 16 + group_index * 12
+                first = u32(group)
+                last = u32(group + 4)
+                first_glyph = u32(group + 8)
+                if first <= codepoint <= last:
+                    return first_glyph + codepoint - first != 0
+
+        elif format_id == 4 and codepoint <= 0xFFFF:
+            segment_count = u16(subtable + 6) // 2
+            end_codes = subtable + 14
+            start_codes = end_codes + segment_count * 2 + 2
+            deltas = start_codes + segment_count * 2
+            range_offsets = deltas + segment_count * 2
+
+            for segment in range(segment_count):
+                last = u16(end_codes + segment * 2)
+                first = u16(start_codes + segment * 2)
+                if first <= codepoint <= last:
+                    delta = int.from_bytes(
+                        font_data[deltas + segment * 2:deltas + segment * 2 + 2],
+                        "big",
+                        signed=True,
+                    )
+                    range_offset = u16(range_offsets + segment * 2)
+                    if range_offset == 0:
+                        glyph = (codepoint + delta) & 0xFFFF
+                    else:
+                        glyph_offset = range_offsets + segment * 2 + range_offset + 2 * (codepoint - first)
+                        glyph = u16(glyph_offset)
+                        if glyph:
+                            glyph = (glyph + delta) & 0xFFFF
+                    if glyph:
+                        return True
+
+    return False
+
+
+font_data = FONT_PATH.read_bytes()
+missing_arabic_forms = [
+    codepoint for codepoint in range(0xFE80, 0xFEFD)
+    if not font_has_codepoint(font_data, codepoint)
+]
+if missing_arabic_forms:
+    missing_text = ", ".join(f"U+{codepoint:04X}" for codepoint in missing_arabic_forms)
+    raise SystemExit(f"Arabic font is missing contextual presentation glyphs: {missing_text}")
+
+
 def placeholders(value: str) -> list[str]:
     return re.findall(r"%(?:[-+#0-9.*]*[hlzjtL]*)?[diuoxXfFeEgGaAcsp]", value)
 
@@ -53,5 +124,5 @@ if missing or extra or untranslated or empty or wrong_locale or latin_only or pl
 
 print(
     f"Arabic OPL translation: {len(base_strings)}/{len(base_strings)} strings, "
-    "0 untranslated, no English-only entries, placeholders preserved, bundled font present"
+    "0 untranslated, no English-only entries, placeholders preserved, Arabic presentation glyphs present"
 )
