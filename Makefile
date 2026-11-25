@@ -815,7 +815,7 @@ download_lng:
 	-[ -f ./download_lng.sh ] && ./download_lng.sh || true
 
 download_lwNBD:
-	-[ -f ./download_lwNBD.sh ] && ./download_lwNBD.sh || true
+	-[ -f ./download_lwNBD.sh ] && bash ./download_lwNBD.sh || true
 
 download_cfla:
 	-[ -f ./download_cfla.sh ] && ./download_cfla.sh || true

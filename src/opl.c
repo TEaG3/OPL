@@ -3289,73 +3289,195 @@ static void autoLaunchHDDGame(char *argv[])
     hddLaunchGame(NULL, -1, configSet);
 }
 
-static void autoLaunchBDMGame(char *argv[])
+// TEa.G3: allow an external launcher to select one USBExtreme entry by its recorded
+// title and startup ID. The stock BDM command-line path handled one ISO only; the
+// normal OPL UI already supports all UL parts through supportbase/bdmsupport.
+static int autoLoadUSBExtremeEntry(const char *requestedName, const char *startup, int massIndex,
+                                   base_game_info_t *game)
+{
+    char path[160];
+    USBExtreme_game_entry_t item;
+    char itemName[UL_GAME_NAME_MAX + 1];
+    char itemStartup[GAME_STARTUP_MAX + 1];
+    FILE *f;
+    long size;
+    int found = 0;
+
+    if (massIndex < 0 || massIndex > 4 || requestedName == NULL || startup == NULL ||
+        strlen(requestedName) == 0 || strlen(requestedName) > UL_GAME_NAME_MAX ||
+        strlen(startup) != GAME_STARTUP_MAX)
+        return -1;
+
+    if (gBDMPrefix[0] != '\0')
+        snprintf(path, sizeof(path), "mass%d:%s/ul.cfg", massIndex, gBDMPrefix);
+    else
+        snprintf(path, sizeof(path), "mass%d:ul.cfg", massIndex);
+
+    f = fopen(path, "rb");
+    if (f == NULL) {
+        LOG("TEa.G3 UL: cannot open %s\n", path);
+        return -1;
+    }
+
+    if (fseek(f, 0, SEEK_END) != 0) {
+        fclose(f);
+        return -1;
+    }
+    size = ftell(f);
+    if (size < (long)sizeof(item) || size % (long)sizeof(item) != 0 ||
+        fseek(f, 0, SEEK_SET) != 0) {
+        fclose(f);
+        return -1;
+    }
+
+    while (fread(&item, sizeof(item), 1, f) == 1) {
+        memcpy(itemName, item.name, UL_GAME_NAME_MAX);
+        itemName[UL_GAME_NAME_MAX] = '\0';
+        // UL names are fixed-width fields. Trim display padding for the CLI
+        // comparison, but preserve the original bytes in game->name for CRC/path generation.
+        for (int j = UL_GAME_NAME_MAX - 1; j >= 0 && itemName[j] == ' '; j--)
+            itemName[j] = '\0';
+        memcpy(itemStartup, item.startup, GAME_STARTUP_MAX);
+        itemStartup[GAME_STARTUP_MAX] = '\0';
+
+        if (memcmp(item.magic, "ul.", 3) != 0 || item.Byte08 != 0x08 ||
+            item.parts == 0 || item.parts > 64 ||
+            (item.media != SCECdPS2CD && item.media != SCECdPS2DVD))
+            continue;
+
+        if (strcmp(itemName, requestedName) != 0 || strcmp(itemStartup, startup) != 0)
+            continue;
+
+        memset(game, 0, sizeof(*game));
+        memcpy(game->name, item.name, UL_GAME_NAME_MAX);
+        game->name[UL_GAME_NAME_MAX] = '\0';
+        memcpy(game->startup, item.startup, GAME_STARTUP_MAX);
+        game->startup[GAME_STARTUP_MAX] = '\0';
+        game->media = item.media;
+        game->parts = item.parts;
+        game->format = GAME_FORMAT_USBLD;
+        game->sizeMB = 0;
+        found = 1;
+        break;
+    }
+
+    fclose(f);
+    if (!found)
+        LOG("TEa.G3 UL: entry not found (%s / %s) in %s\n", requestedName, startup, path);
+    return found ? 0 : -1;
+}
+
+static int autoLaunchMassIndex(int argc, char *argv[], int isUSBExtreme)
+{
+    int index = isUSBExtreme ? 0 : -1;
+    if (argc > 5 && argv[5] != NULL && !strncmp(argv[5], "mass", 4)) {
+        char *end = NULL;
+        long requested = strtol(argv[5] + 4, &end, 10);
+        if (end != argv[5] + 4 && *end == '\0' && requested >= 0 && requested <= 4)
+            index = (int)requested;
+    }
+    return index;
+}
+
+static void autoLaunchBDMGame(char *argv[], int argc)
 {
     char path[256];
     config_set_t *configSet;
+    int isUSBExtreme = !strncmp(argv[1], "ul:", 3);
+    int massIndex = autoLaunchMassIndex(argc, argv, isUSBExtreme);
 
     miniInit(BDM_MODE);
 
     gAutoLaunchBDMGame = malloc(sizeof(base_game_info_t));
+    if (gAutoLaunchBDMGame == NULL)
+        return;
     memset(gAutoLaunchBDMGame, 0, sizeof(base_game_info_t));
 
-    int nameLen;
-    int format = isValidIsoName(argv[1], &nameLen);
-    if (format == GAME_FORMAT_OLD_ISO) {
-        strncpy(gAutoLaunchBDMGame->name, &argv[1][GAME_STARTUP_MAX], nameLen);
-        gAutoLaunchBDMGame->name[nameLen] = '\0';
-        strncpy(gAutoLaunchBDMGame->extension, &argv[1][GAME_STARTUP_MAX + nameLen], sizeof(gAutoLaunchBDMGame->extension));
-        gAutoLaunchBDMGame->extension[sizeof(gAutoLaunchBDMGame->extension) - 1] = '\0';
+    if (isUSBExtreme) {
+        if (autoLoadUSBExtremeEntry(argv[1] + 3, argv[2], massIndex, gAutoLaunchBDMGame) < 0) {
+            free(gAutoLaunchBDMGame);
+            gAutoLaunchBDMGame = NULL;
+            return; // Keep OPL usable: return to its device/game browser on invalid or missing UL metadata.
+        }
     } else {
-        strncpy(gAutoLaunchBDMGame->name, argv[1], nameLen);
-        gAutoLaunchBDMGame->name[nameLen] = '\0';
-        strncpy(gAutoLaunchBDMGame->extension, &argv[1][nameLen], sizeof(gAutoLaunchBDMGame->extension));
-        gAutoLaunchBDMGame->extension[sizeof(gAutoLaunchBDMGame->extension) - 1] = '\0';
+        int nameLen;
+        int format = isValidIsoName(argv[1], &nameLen);
+        if (format == GAME_FORMAT_OLD_ISO) {
+            strncpy(gAutoLaunchBDMGame->name, &argv[1][GAME_STARTUP_MAX], nameLen);
+            gAutoLaunchBDMGame->name[nameLen] = '\0';
+            strncpy(gAutoLaunchBDMGame->extension, &argv[1][GAME_STARTUP_MAX + nameLen], sizeof(gAutoLaunchBDMGame->extension));
+            gAutoLaunchBDMGame->extension[sizeof(gAutoLaunchBDMGame->extension) - 1] = '\0';
+        } else {
+            strncpy(gAutoLaunchBDMGame->name, argv[1], nameLen);
+            gAutoLaunchBDMGame->name[nameLen] = '\0';
+            strncpy(gAutoLaunchBDMGame->extension, &argv[1][nameLen], sizeof(gAutoLaunchBDMGame->extension));
+            gAutoLaunchBDMGame->extension[sizeof(gAutoLaunchBDMGame->extension) - 1] = '\0';
+        }
+
+        snprintf(gAutoLaunchBDMGame->startup, sizeof(gAutoLaunchBDMGame->startup), "%s", argv[2]);
+
+        if (strcasecmp("DVD", argv[3]) == 0)
+            gAutoLaunchBDMGame->media = SCECdPS2DVD;
+        else if (strcasecmp("CD", argv[3]) == 0)
+            gAutoLaunchBDMGame->media = SCECdPS2CD;
+
+        gAutoLaunchBDMGame->format = format;
+        gAutoLaunchBDMGame->parts = 1;
     }
-
-    snprintf(gAutoLaunchBDMGame->startup, sizeof(gAutoLaunchBDMGame->startup), argv[2]);
-
-    if (strcasecmp("DVD", argv[3]) == 0)
-        gAutoLaunchBDMGame->media = SCECdPS2DVD;
-    else if (strcasecmp("CD", argv[3]) == 0)
-        gAutoLaunchBDMGame->media = SCECdPS2CD;
-
-    gAutoLaunchBDMGame->format = format;
-    gAutoLaunchBDMGame->parts = 1; // ul not supported.
 
     gAutoLaunchDeviceData = malloc(sizeof(bdm_device_data_t));
     memset(gAutoLaunchDeviceData, 0, sizeof(bdm_device_data_t));
 
-    char apaDevicePrefix[8] = {0};
+    char apaDevicePrefix[16] = {0};
     delay(8);
-    snprintf(apaDevicePrefix, sizeof(apaDevicePrefix), "mass0:");
-    // Loop through mass0: to mass4:
-    for (int i = 0; i <= 4; i++) {
-        snprintf(path, sizeof(path), "mass%d:", i);
-        int dir = fileXioDopen(path);
 
-        if (dir >= 0) {
-            fileXioIoctl2(dir, USBMASS_IOCTL_GET_DRIVERNAME, NULL, 0, &gAutoLaunchDeviceData->bdmDriver, sizeof(gAutoLaunchDeviceData->bdmDriver) - 1);
-            fileXioIoctl2(dir, USBMASS_IOCTL_GET_DEVICE_NUMBER, NULL, 0, &gAutoLaunchDeviceData->massDeviceIndex, sizeof(gAutoLaunchDeviceData->massDeviceIndex));
-
-            if (!strcmp(gAutoLaunchDeviceData->bdmDriver, "ata") && strlen(gAutoLaunchDeviceData->bdmDriver) == 3) {
-                bdmResolveLBA_UDMA(gAutoLaunchDeviceData);
-                snprintf(apaDevicePrefix, sizeof(apaDevicePrefix), "mass%d:", i);
-                fileXioDclose(dir);
-                break; // Exit the loop if "ata" device is found
-            }
-
-            fileXioDclose(dir);
-        } else {
-            // Retry for mass0: only
-            if (i == 0) {
-                delay(6);
-                i--;
-            } else {
-                break;
-            }
+    // TEa.G3 can pin the selected BDM source. UL always defaults to mass0 when no
+    // explicit device was passed; do not silently switch to an attached ATA disk.
+    if (massIndex >= 0) {
+        snprintf(apaDevicePrefix, sizeof(apaDevicePrefix), "mass%d:", massIndex);
+        int dir = fileXioDopen(apaDevicePrefix);
+        if (dir < 0) {
+            LOG("TEa.G3 BDM: requested device %s is not mounted\n", apaDevicePrefix);
+            free(gAutoLaunchBDMGame);
+            free(gAutoLaunchDeviceData);
+            gAutoLaunchBDMGame = NULL;
+            gAutoLaunchDeviceData = NULL;
+            return;
         }
-        delay(6);
+        fileXioIoctl2(dir, USBMASS_IOCTL_GET_DRIVERNAME, NULL, 0, &gAutoLaunchDeviceData->bdmDriver, sizeof(gAutoLaunchDeviceData->bdmDriver) - 1);
+        fileXioIoctl2(dir, USBMASS_IOCTL_GET_DEVICE_NUMBER, NULL, 0, &gAutoLaunchDeviceData->massDeviceIndex, sizeof(gAutoLaunchDeviceData->massDeviceIndex));
+        if (!strcmp(gAutoLaunchDeviceData->bdmDriver, "ata") && strlen(gAutoLaunchDeviceData->bdmDriver) == 3)
+            bdmResolveLBA_UDMA(gAutoLaunchDeviceData);
+        fileXioDclose(dir);
+    } else {
+        snprintf(apaDevicePrefix, sizeof(apaDevicePrefix), "mass0:");
+        // Preserve OPL's stock automatic ATA selection for callers that do not pin a device.
+        for (int i = 0; i <= 4; i++) {
+            snprintf(path, sizeof(path), "mass%d:", i);
+            int dir = fileXioDopen(path);
+
+            if (dir >= 0) {
+                fileXioIoctl2(dir, USBMASS_IOCTL_GET_DRIVERNAME, NULL, 0, &gAutoLaunchDeviceData->bdmDriver, sizeof(gAutoLaunchDeviceData->bdmDriver) - 1);
+                fileXioIoctl2(dir, USBMASS_IOCTL_GET_DEVICE_NUMBER, NULL, 0, &gAutoLaunchDeviceData->massDeviceIndex, sizeof(gAutoLaunchDeviceData->massDeviceIndex));
+
+                if (!strcmp(gAutoLaunchDeviceData->bdmDriver, "ata") && strlen(gAutoLaunchDeviceData->bdmDriver) == 3) {
+                    bdmResolveLBA_UDMA(gAutoLaunchDeviceData);
+                    snprintf(apaDevicePrefix, sizeof(apaDevicePrefix), "mass%d:", i);
+                    fileXioDclose(dir);
+                    break;
+                }
+
+                fileXioDclose(dir);
+            } else {
+                if (i == 0) {
+                    delay(6);
+                    i--;
+                } else {
+                    break;
+                }
+            }
+            delay(6);
+        }
     }
 
     if (gBDMPrefix[0] != '\0') {
@@ -3406,9 +3528,19 @@ int main(int argc, char *argv[])
            argv[1] file name (including extention)
            argv[2] game->startup
            argv[3] game->media ("CD" / "DVD")
-           argv[4] "bdm" */
-        if (!strcmp(argv[4], "bdm"))
-            autoLaunchBDMGame(argv);
+           argv[4] "bdm"
+           argv[5] optional massN selector
+           argv[6] optional TEa.G3 return ELF path */
+        if (!strcmp(argv[4], "bdm")) {
+            /* Apply the frontend return path after reset/config load. */
+            if (argc >= 7 && argv[6] != NULL && argv[6][0] != 0) {
+                if (strlen(argv[6]) < sizeof(gExitPath))
+                    snprintf(gExitPath, sizeof(gExitPath), "%s", argv[6]);
+                else
+                    LOG("TEa.G3 IGR return path too long; retaining OPL config path\n");
+            }
+            autoLaunchBDMGame(argv, argc);
+        }
     }
 
     init();

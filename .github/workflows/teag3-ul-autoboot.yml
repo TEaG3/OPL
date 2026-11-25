@@ -1,0 +1,69 @@
+name: TEa.G3 OPL engine build
+
+on:
+  push:
+    branches: [integration/teag3-ul-autoboot]
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/opl.c"
+      - "src/supportbase.c"
+      - "src/bdmsupport.c"
+      - "include/**"
+      - "Makefile"
+      - ".github/workflows/teag3-ul-autoboot.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ghcr.io/ps2homebrew/ps2homebrew:main
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure Git checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Build OPL engine
+        run: |
+          set -euo pipefail
+          # The language generator writes into lng_src; clean checkouts may not contain this directory.
+          mkdir -p lng_src
+          # OPL's Makefile declares the English template and internal language files as targets
+          # without generation recipes. Generate those files explicitly on a clean checkout.
+          mkdir -p lng_src lng
+          python3 lang_compiler.py --make_template_yml --base lng_tmpl/_base.yml lng_src/English.yml
+          python3 lang_compiler.py --make_header --base lng_tmpl/_base.yml include/lang_autogen.h
+          python3 lang_compiler.py --make_source --base lng_tmpl/_base.yml src/lang_internal.c
+          # Build the English translation after its template exists.
+          bash ./download_lwNBD.sh
+          make -B languages
+          test -s include/lang_autogen.h
+          make --trace clean
+          # Build the ELF directly; the release ZIP target also requires optional CREDITS files.
+          make --trace NOT_PACKED=1 all
+          test -s opl.elf
+          test -s include/lang_autogen.h
+          mkdir -p dist/teag3-opl-engine
+          cp opl.elf dist/teag3-opl-engine/OPL.ELF
+          cp LICENSE README.md dist/teag3-opl-engine/
+          cat > dist/teag3-opl-engine/TEAG3-UL-AUTOBOOT.txt <<'EOF'
+          TEa.G3 OPL companion engine
+
+          UL direct boot arguments:
+            OPL.ELF ul:<name> <serial> <CD|DVD> bdm [mass0..mass4]
+
+          The UL name and serial must match an entry in ul.cfg on the selected
+          mass device. This launcher extension is intended for a TEa.G3-managed
+          USB source. The standard OPL device browser remains available when
+          the direct-boot metadata is absent or invalid.
+          EOF
+
+      - name: Upload OPL engine artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: teag3-opl-engine
+          path: dist/teag3-opl-engine/
