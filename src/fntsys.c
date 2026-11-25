@@ -791,9 +791,11 @@ static char *fntShapeArabicText(const char *string)
         return NULL;
 
     uint32_t *codepoints = (uint32_t *)malloc((length + 1) * sizeof(uint32_t));
+    uint32_t *original = (uint32_t *)malloc((length + 1) * sizeof(uint32_t));
     char *shaped = (char *)malloc(length + 1);
-    if (!codepoints || !shaped) {
+    if (!codepoints || !original || !shaped) {
         free(codepoints);
+        free(original);
         free(shaped);
         return NULL;
     }
@@ -805,11 +807,12 @@ static char *fntShapeArabicText(const char *string)
         if (!utf8Decode(&utf8State, &codepoint, *p))
             codepoints[count++] = codepoint;
     }
+    memcpy(original, codepoints, count * sizeof(uint32_t));
 
     for (i = 0; i < count; ++i) {
-        /* Lam-Alef is a single glyph in Arabic presentation-form fonts. */
-        if (codepoints[i] == 0x0644 && i + 1 < count) {
-            uint32_t alef = codepoints[i + 1];
+        /* Neighbour lookup always uses the unshaped logical codepoints. */
+        if (original[i] == 0x0644 && i + 1 < count) {
+            uint32_t alef = original[i + 1];
             uint32_t isolated = 0, final = 0;
             if (alef == 0x0622) {
                 isolated = 0xFEF5;
@@ -827,34 +830,35 @@ static char *fntShapeArabicText(const char *string)
 
             if (isolated) {
                 size_t previous = i;
-                while (previous > 0 && fntArabicIsTransparent(codepoints[previous - 1]))
+                while (previous > 0 && fntArabicIsTransparent(original[previous - 1]))
                     --previous;
                 const arabic_shape_t *previousShape =
-                    previous > 0 ? fntFindArabicShape(codepoints[previous - 1]) : NULL;
+                    previous > 0 ? fntFindArabicShape(original[previous - 1]) : NULL;
 
                 codepoints[i] = (previousShape && previousShape->joining == ARABIC_JOIN_DUAL) ? final : isolated;
                 memmove(&codepoints[i + 1], &codepoints[i + 2], (count - i - 2) * sizeof(uint32_t));
+                memmove(&original[i + 1], &original[i + 2], (count - i - 2) * sizeof(uint32_t));
                 --count;
                 continue;
             }
         }
 
-        const arabic_shape_t *current = fntFindArabicShape(codepoints[i]);
+        const arabic_shape_t *current = fntFindArabicShape(original[i]);
         if (!current)
             continue;
 
         size_t previous = i;
-        while (previous > 0 && fntArabicIsTransparent(codepoints[previous - 1]))
+        while (previous > 0 && fntArabicIsTransparent(original[previous - 1]))
             --previous;
 
         size_t next = i + 1;
-        while (next < count && fntArabicIsTransparent(codepoints[next]))
+        while (next < count && fntArabicIsTransparent(original[next]))
             ++next;
 
         const arabic_shape_t *previousShape =
-            previous > 0 ? fntFindArabicShape(codepoints[previous - 1]) : NULL;
+            previous > 0 ? fntFindArabicShape(original[previous - 1]) : NULL;
         const arabic_shape_t *nextShape =
-            next < count ? fntFindArabicShape(codepoints[next]) : NULL;
+            next < count ? fntFindArabicShape(original[next]) : NULL;
 
         int joinsPrevious = (previousShape && previousShape->joining == ARABIC_JOIN_DUAL &&
                              current->joining != ARABIC_JOIN_NONE);
@@ -877,6 +881,7 @@ static char *fntShapeArabicText(const char *string)
     *output = '\0';
 
     free(codepoints);
+    free(original);
     return shaped;
 }
 #endif
