@@ -43,6 +43,10 @@ do
 	then
 		cp "${CURRENT_DIR}/lng_src/thirdparty/font_${CURRENT_FILE}.otf" "${BUILD_DIR}/${CURRENT_FILE}-${OPL_VERSION}/font_${CURRENT_FILE}.otf"
 	fi
+	if [ "${CURRENT_FILE}" == "Arabic" ] && [ -e "lng_src/thirdparty/LICENSE-DejaVu.txt" ]
+	then
+		cp "${CURRENT_DIR}/lng_src/thirdparty/LICENSE-DejaVu.txt" "${BUILD_DIR}/${CURRENT_FILE}-${OPL_VERSION}/LICENSE-DejaVu.txt"
+	fi
 done < ${LANG_LIST}
 
 (cat << EOF) > ${BUILD_DIR}/README
@@ -59,8 +63,9 @@ Open PS2 Loader Official Translations (${DATE})
 HOW TO INSTALL:
 1. make sure you are running latest OPL
 2. transfer both the the LANGUAGE FILE (.lng) and the FONT FILE (.ttf/.otf) into your OPL directory of your memory card
- a. IMPORTANT: Do not rename the files
+ a. IMPORTANT: Do not rename the language or font files
  b. NOTE: Some languages don't require a FONT file, so it won't be included
+ c. Arabic language packages also include the DejaVu font license for redistribution.
 3. run OPL
 4. go to OPL Settings
 5. open the Display settings page
