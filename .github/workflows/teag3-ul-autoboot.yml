@@ -42,17 +42,19 @@ jobs:
           bash ./download_lwNBD.sh
           make -B languages
           test -s include/lang_autogen.h
-          make --trace clean release
+          make --trace clean
+          # Build the ELF directly; the release ZIP target also requires optional CREDITS files.
+          make --trace NOT_PACKED=1 all
+          test -s opl.elf
           test -s include/lang_autogen.h
-          set -e
           mkdir -p dist/teag3-opl-engine
-          cp OPNPS2LD-*.ELF dist/teag3-opl-engine/OPNPS2LD.ELF
+          cp opl.elf dist/teag3-opl-engine/OPL.ELF
           cp LICENSE README.md dist/teag3-opl-engine/
           cat > dist/teag3-opl-engine/TEAG3-UL-AUTOBOOT.txt <<'EOF'
           TEa.G3 OPL companion engine
 
           UL direct boot arguments:
-            OPNPS2LD.ELF ul:<name> <serial> <CD|DVD> bdm [mass0..mass4]
+            OPL.ELF ul:<name> <serial> <CD|DVD> bdm [mass0..mass4]
 
           The UL name and serial must match an entry in ul.cfg on the selected
           mass device. This launcher extension is intended for a TEa.G3-managed
