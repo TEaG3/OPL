@@ -3528,9 +3528,19 @@ int main(int argc, char *argv[])
            argv[1] file name (including extention)
            argv[2] game->startup
            argv[3] game->media ("CD" / "DVD")
-           argv[4] "bdm" */
-        if (!strcmp(argv[4], "bdm"))
+           argv[4] "bdm"
+           argv[5] optional massN selector
+           argv[6] optional TEa.G3 return ELF path */
+        if (!strcmp(argv[4], "bdm")) {
+            /* Apply the frontend return path after reset/config load. */
+            if (argc >= 7 && argv[6] != NULL && argv[6][0] != 0) {
+                if (strlen(argv[6]) < sizeof(gExitPath))
+                    snprintf(gExitPath, sizeof(gExitPath), "%s", argv[6]);
+                else
+                    LOG("TEa.G3 IGR return path too long; retaining OPL config path\n");
+            }
             autoLaunchBDMGame(argv, argc);
+        }
     }
 
     init();
