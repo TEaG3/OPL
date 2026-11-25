@@ -75,8 +75,8 @@ jobs:
           bash lng_pack.sh
           archive="$(find . -maxdepth 1 -type f -name 'OPNPS2LD-LANGS-*.zip' -print -quit)"
           test -n "$archive"
-          unzip -l "$archive" | grep -E 'Arabic-[^/]*/lang_Arabic\\.lng'
-          unzip -l "$archive" | grep -E 'Arabic-[^/]*/font_Arabic\\.ttf'
+          unzip -l "$archive" | grep -E 'Arabic-[^/]*/lang_Arabic\.lng'
+          unzip -l "$archive" | grep -E 'Arabic-[^/]*/font_Arabic\.ttf'
 
       - name: Upload Arabic language package
         uses: actions/upload-artifact@v4
