@@ -30,6 +30,8 @@ jobs:
       - name: Build OPL engine
         run: |
           set -euo pipefail
+          # The language generator writes into lng_src; clean checkouts may not contain this directory.
+          mkdir -p lng_src
           # Generate the C translation table/header explicitly before compiling any UI source.
           bash ./download_lwNBD.sh
           make -B languages
