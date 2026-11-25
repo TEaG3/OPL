@@ -1,0 +1,91 @@
+name: Arabic OPL build validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Makefile'
+      - 'src/**'
+      - 'include/**'
+      - 'lng_src/**'
+      - 'lng_tmpl/**'
+      - 'lang_compiler.py'
+      - 'check_arabic_translation.py'
+      - 'lng_pack.sh'
+      - '.github/workflows/arabic-validation.yml'
+  pull_request:
+    paths:
+      - 'Makefile'
+      - 'src/**'
+      - 'include/**'
+      - 'lng_src/**'
+      - 'lng_tmpl/**'
+      - 'lang_compiler.py'
+      - 'check_arabic_translation.py'
+      - 'lng_pack.sh'
+      - '.github/workflows/arabic-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-elf:
+    name: Build PlayStation 2 release
+    runs-on: ubuntu-latest
+    container: ghcr.io/ps2homebrew/ps2homebrew:main
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Prepare Git metadata
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git fetch --prune --unshallow
+
+      - name: Clean and build release
+        run: make --trace clean release
+
+      - name: Upload OPL release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arabic-OPL-PS2-release
+          path: |
+            PS2L-*.ELF
+            PS2L-*.ZIP
+          if-no-files-found: error
+
+  build-arabic-language:
+    name: Compile and package Arabic language
+    runs-on: ubuntu-latest
+    container: ghcr.io/ps2homebrew/ps2homebrew:main
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Prepare Git metadata
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git fetch --prune --unshallow
+
+      - name: Validate translations and compile language files
+        run: |
+          python3 -m py_compile lang_compiler.py check_arabic_translation.py
+          make --trace languages
+
+      - name: Package and verify Arabic font and license
+        shell: bash
+        run: |
+          bash lng_pack.sh
+          archive="$(find . -maxdepth 1 -type f -name 'OPNPS2LD-LANGS-*.zip' -print -quit)"
+          test -n "$archive"
+          unzip -Z1 "$archive" | grep -Eq '^Arabic-[^/]*/lang_Arabic\.lng$'
+          unzip -Z1 "$archive" | grep -Eq '^Arabic-[^/]*/font_Arabic\.ttf$'
+          unzip -Z1 "$archive" | grep -Eq '^Arabic-[^/]*/OFL\.txt$'
+
+      - name: Upload Arabic language package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arabic-OPL-language-package
+          path: OPNPS2LD-LANGS-*.zip
+          if-no-files-found: error
