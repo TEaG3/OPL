@@ -558,10 +558,6 @@ static void fntRenderGlyph(fnt_glyph_cache_entry_t *glyph, int pen_x, int pen_y)
 #ifndef __RTL
 int fntRenderString(int id, int x, int y, short aligned, size_t width, size_t height, const char *string, u64 colour)
 {
-    char *shapedString = fntShapeArabicText(string);
-    if (shapedString)
-        string = shapedString;
-
     // wait for font lock to unlock
     WaitSema(gFontSemaId);
     font_t *font = &fonts[id];
@@ -918,6 +914,10 @@ static void fntRenderSubRTL(font_t *font, const char *startRTL, const char *stri
 
 int fntRenderString(int id, int x, int y, short aligned, size_t width, size_t height, const char *string, u64 colour)
 {
+    char *shapedString = fntShapeArabicText(string);
+    if (shapedString)
+        string = shapedString;
+
     // wait for font lock to unlock
     WaitSema(gFontSemaId);
     font_t *font = &fonts[id];
