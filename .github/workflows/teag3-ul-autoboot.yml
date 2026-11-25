@@ -32,7 +32,13 @@ jobs:
           set -euo pipefail
           # The language generator writes into lng_src; clean checkouts may not contain this directory.
           mkdir -p lng_src
-          # Generate the C translation table/header explicitly before compiling any UI source.
+          # OPL's Makefile declares the English template and internal language files as targets
+          # without generation recipes. Generate those files explicitly on a clean checkout.
+          mkdir -p lng_src lng
+          python3 lang_compiler.py --make_template_yml --base lng_tmpl/_base.yml lng_src/English.yml
+          python3 lang_compiler.py --make_header --base lng_tmpl/_base.yml include/lang_autogen.h
+          python3 lang_compiler.py --make_source --base lng_tmpl/_base.yml src/lang_internal.c
+          # Build the English translation after its template exists.
           bash ./download_lwNBD.sh
           make -B languages
           test -s include/lang_autogen.h
