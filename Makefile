@@ -331,7 +331,8 @@ clean:	download_lwNBD
 
 realclean: clean
 	echo "-Language"
-	rm -fr $(LNG_SRC_DIR) $(LNG_DIR)lang_*.lng
+	# Keep the committed Arabic source and font; remove only generated language files.
+	rm -f $(LNG_SRC_DIR)English.yml $(LNG_SRC_DIR)lang_*.lng $(LNG_DIR)lang_*.lng
 
 rebuild: clean all
 
