@@ -810,6 +810,7 @@ INTERNAL_LANGUAGE_H = include/lang_autogen.h
 LANG_COMPILER = lang_compiler.py
 
 languages: $(ENGLISH_TEMPLATE_YML) $(TRANSLATIONS_YML) $(ENGLISH_LNG) $(TRANSLATIONS_LNG) $(INTERNAL_LANGUAGE_C) $(INTERNAL_LANGUAGE_H)
+	python3 check_arabic_translation.py
 
 download_lng:
 	-[ -f ./download_lng.sh ] && ./download_lng.sh || true
