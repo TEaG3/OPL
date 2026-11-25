@@ -43,6 +43,10 @@ do
 	then
 		cp "${CURRENT_DIR}/lng_src/thirdparty/font_${CURRENT_FILE}.otf" "${BUILD_DIR}/${CURRENT_FILE}-${OPL_VERSION}/font_${CURRENT_FILE}.otf"
 	fi
+	if [ "${CURRENT_FILE}" == "Arabic" ] && [ -e "lng_src/thirdparty/OFL.txt" ]
+	then
+		cp "${CURRENT_DIR}/lng_src/thirdparty/OFL.txt" "${BUILD_DIR}/${CURRENT_FILE}-${OPL_VERSION}/OFL.txt"
+	fi
 done < ${LANG_LIST}
 
 (cat << EOF) > ${BUILD_DIR}/README
@@ -61,6 +65,7 @@ HOW TO INSTALL:
 2. transfer both the the LANGUAGE FILE (.lng) and the FONT FILE (.ttf/.otf) into your OPL directory of your memory card
  a. IMPORTANT: Do not rename the files
  b. NOTE: Some languages don't require a FONT file, so it won't be included
+ c. The Arabic package also includes the Noto Sans Arabic SIL Open Font License.
 3. run OPL
 4. go to OPL Settings
 5. open the Display settings page

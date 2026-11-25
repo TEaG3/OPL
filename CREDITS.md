@@ -10,6 +10,14 @@ PS2 Launcher is built on top of the work of many developers, artists, testers, a
 Irfan Ahamed / `@Irfanlesnar`
 
 
+## Arabic Localization
+
+Arabic interface completion, Iraqi wording, and Arabic RTL shaping: **TEa.G3**.
+
+The bundled user-interface font is **Noto Sans Arabic**, distributed under the SIL Open Font License 1.1. The complete font license is included in the Arabic language package as `OFL.txt`.
+
+The original community Arabic translation credit to **LightWave** is retained in the Arabic language source.
+
 ## Artwork Credits
 
 Square ART images used in PS2 Launcher are based on artwork from the PSBBN Art Database project:
