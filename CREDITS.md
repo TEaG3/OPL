@@ -10,6 +10,14 @@ PS2 Launcher is built on top of the work of many developers, artists, testers, a
 Irfan Ahamed / `@Irfanlesnar`
 
 
+## Arabic Localization
+
+Arabic interface translation completion and Iraqi localization updates: **TEa.G3**.
+
+The Arabic language file retains the original community translation credit to **LightWave**.
+
+The bundled Arabic font is DejaVu Sans and is redistributed under the DejaVu / Bitstream Vera font license included in the Arabic language package as `LICENSE-DejaVu.txt`.
+
 ## Artwork Credits
 
 Square ART images used in PS2 Launcher are based on artwork from the PSBBN Art Database project:
