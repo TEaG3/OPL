@@ -10,7 +10,7 @@ import yaml
 
 BASE_PATH = Path("lng_tmpl/_base.yml")
 ARABIC_PATH = Path("lng_src/Arabic.yml")
-PLACEHOLDER_RE = re.compile(r"%(?:\\d+\\$)?[-+#0 ]*\\d*(?:\\.\\d+)?[diuoxXfFeEgGaAcspn]")
+PLACEHOLDER_RE = re.compile(r"%(?:[0-9]+[$])?[-+#0 ]*[0-9]*(?:[.][0-9]+)?[diuoxXfFeEgGaAcspn]")
 
 
 def main() -> int:
