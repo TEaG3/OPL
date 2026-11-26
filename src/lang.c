@@ -160,14 +160,7 @@ int lngAddLanguages(char *path, const char *separator, int mode)
 
     const char *temp;
     if (configGetStr(configGetByType(CONFIG_OPL), "language_text", &temp)) {
-        // Respect the language explicitly saved by the user.
         if (lngSetGuiValue(lngFindGuiID(temp)))
-            moduleUpdateMenu(mode, 0, 1);
-    } else {
-        // First run: automatically select Arabic when its language pack is installed.
-        // The .lng file and matching font must be present in the PS2L folder.
-        int arabicLangID = lngFindGuiID("Arabic");
-        if (arabicLangID > 0 && lngSetGuiValue(arabicLangID))
             moduleUpdateMenu(mode, 0, 1);
     }
 
