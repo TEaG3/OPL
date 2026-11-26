@@ -224,7 +224,7 @@ EE_LDFLAGS += -fdata-sections -ffunction-sections -Wl,--gc-sections
 
 ifdef PS2SDK
 
-all: languages
+all: download_lwNBD languages
 	echo "Building Open PS2 Loader $(OPL_VERSION)..."
 	echo "-Interface"
 ifneq ($(NOT_PACKED),1)
@@ -815,7 +815,7 @@ download_lng:
 	-[ -f ./download_lng.sh ] && ./download_lng.sh || true
 
 download_lwNBD:
-	-[ -f ./download_lwNBD.sh ] && ./download_lwNBD.sh || true
+	./download_lwNBD.sh
 
 download_cfla:
 	-[ -f ./download_cfla.sh ] && ./download_cfla.sh || true
@@ -838,7 +838,7 @@ $(INTERNAL_LANGUAGE_C): $(BASE_LANGUAGE) $(LANG_COMPILER)
 $(INTERNAL_LANGUAGE_H): $(BASE_LANGUAGE) $(LANG_COMPILER)
 	python3 $(LANG_COMPILER) --make_header --base $< $@
 
-$(EE_BIN): languages
+$(EE_BIN): download_lwNBD languages
 
 ifndef PS2SDK
 ps2sdk-not-setup:
