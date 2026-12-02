@@ -3406,22 +3406,27 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
         nextX = drawPS5IconAndText(SQUARE_ICON, _l(_STR_REFRESH), gPS5SemiBoldFont, nextX + 20, helperY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
         drawPS5IconAndText(TRIANGLE_ICON, _l(_STR_OPTIONS), gPS5SemiBoldFont, nextX + 20, helperY, actionColor);
 
-        // Arabic developer credit: white label + dark golden-yellow developer name.
-        // Kept small and centered so it never interferes with game controls.
+        // Arabic developer credit: white Arabic label + two-tone TEa.G3, matching the NULD/Canva reference.
+        // "TEa." uses a warm gold-orange and "G3" uses a vivid green.
         {
             const char *creditLabel = "تعريب المطور العراقي";
-            const char *creditName = "TEa.G3";
+            const char *creditPrefix = "TEa.";
+            const char *creditSuffix = "G3";
             const float creditScale = 0.62f;
             int labelWidth = rmUnScaleX(fntCalcDimensions(gPS5SmallFont, creditLabel)) * creditScale;
-            int nameWidth = rmUnScaleX(fntCalcDimensions(gPS5SmallFont, creditName)) * creditScale;
+            int prefixWidth = rmUnScaleX(fntCalcDimensions(gPS5SmallFont, creditPrefix)) * creditScale;
+            int suffixWidth = rmUnScaleX(fntCalcDimensions(gPS5SmallFont, creditSuffix)) * creditScale;
             int gap = 5;
-            int creditWidth = labelWidth + gap + nameWidth;
+            int nameGap = 1;
+            int creditWidth = labelWidth + gap + prefixWidth + nameGap + suffixWidth;
             int creditX = (screenWidth - creditWidth) / 2;
 
             fntRenderString(gPS5SmallFont, creditX, helperY, ALIGN_LEFT | ALIGN_VCENTER,
                 creditScale, creditScale, creditLabel, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x70));
             fntRenderString(gPS5SmallFont, creditX + labelWidth + gap, helperY, ALIGN_LEFT | ALIGN_VCENTER,
-                creditScale, creditScale, creditName, GS_SETREG_RGBA(0xB8, 0x86, 0x0B, 0x80));
+                creditScale, creditScale, creditPrefix, GS_SETREG_RGBA(0xFF, 0x88, 0x00, 0x90));
+            fntRenderString(gPS5SmallFont, creditX + labelWidth + gap + prefixWidth + nameGap, helperY, ALIGN_LEFT | ALIGN_VCENTER,
+                creditScale, creditScale, creditSuffix, GS_SETREG_RGBA(0x74, 0xC2, 0x00, 0x90));
         }
 
         // 5. Draw Vertical Alphabet Carousel at the right end of the screen
