@@ -3406,6 +3406,24 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
         nextX = drawPS5IconAndText(SQUARE_ICON, _l(_STR_REFRESH), gPS5SemiBoldFont, nextX + 20, helperY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
         drawPS5IconAndText(TRIANGLE_ICON, _l(_STR_OPTIONS), gPS5SemiBoldFont, nextX + 20, helperY, actionColor);
 
+        // Arabic developer credit: white label + dark golden-yellow developer name.
+        // Kept small and centered so it never interferes with game controls.
+        {
+            const char *creditLabel = "تعريب المطور العراقي";
+            const char *creditName = "TEa.G3";
+            const float creditScale = 0.62f;
+            int labelWidth = rmUnScaleX(fntCalcDimensions(gPS5SmallFont, creditLabel)) * creditScale;
+            int nameWidth = rmUnScaleX(fntCalcDimensions(gPS5SmallFont, creditName)) * creditScale;
+            int gap = 5;
+            int creditWidth = labelWidth + gap + nameWidth;
+            int creditX = (screenWidth - creditWidth) / 2;
+
+            fntRenderString(gPS5SmallFont, creditX, helperY, ALIGN_LEFT | ALIGN_VCENTER,
+                creditScale, creditScale, creditLabel, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x70));
+            fntRenderString(gPS5SmallFont, creditX + labelWidth + gap, helperY, ALIGN_LEFT | ALIGN_VCENTER,
+                creditScale, creditScale, creditName, GS_SETREG_RGBA(0xB8, 0x86, 0x0B, 0x80));
+        }
+
         // 5. Draw Vertical Alphabet Carousel at the right end of the screen
         if (item) {
             extern int gPS5AlphaIdx;
