@@ -3406,18 +3406,39 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
         nextX = drawPS5IconAndText(SQUARE_ICON, _l(_STR_REFRESH), gPS5SemiBoldFont, nextX + 20, helperY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
         drawPS5IconAndText(TRIANGLE_ICON, _l(_STR_OPTIONS), gPS5SemiBoldFont, nextX + 20, helperY, actionColor);
 
-        // Arabic developer credit: one centered line with a subtle UI-only shadow.
+        // Arabic developer credit: force the mixed Arabic/Latin text onto one visual line.
         {
-            const char *credit = "تعريب المطور العراقي — TEa.G3";
+            const char *creditArabic = "تعريب المطور العراقي";
+            const char *creditDash = "—";
+            const char *creditName = "TEa.G3";
             const float creditScale = 0.62f;
-            int creditWidth = rmUnScaleX(fntCalcDimensions(gPS5SmallFont, credit)) * creditScale;
+            const int gap = 4;
+            int arabicWidth = rmUnScaleX(fntCalcDimensions(gPS5SmallFont, creditArabic)) * creditScale;
+            int dashWidth = rmUnScaleX(fntCalcDimensions(gPS5SmallFont, creditDash)) * creditScale;
+            int nameWidth = rmUnScaleX(fntCalcDimensions(gPS5SmallFont, creditName)) * creditScale;
+            int creditWidth = arabicWidth + gap + dashWidth + gap + nameWidth;
             int creditX = (screenWidth - creditWidth) / 2;
+            int nameX = creditX;
+            int dashX = nameX + nameWidth + gap;
+            int arabicX = dashX + dashWidth + gap;
+            u64 shadowColor = GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x70);
+            u64 textColor = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80);
 
-            // Shadow pass only changes presentation; no engine/player behavior is touched.
-            fntRenderString(gPS5SmallFont, creditX + 1, helperY + 1, ALIGN_LEFT | ALIGN_VCENTER,
-                creditScale, creditScale, credit, GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x70));
-            fntRenderString(gPS5SmallFont, creditX, helperY, ALIGN_LEFT | ALIGN_VCENTER,
-                creditScale, creditScale, credit, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+            // Render each bidi segment independently so the Arabic and Latin portions
+            // share exactly the same baseline instead of wrapping into two lines.
+            fntRenderString(gPS5SmallFont, nameX + 1, helperY + 1, ALIGN_LEFT | ALIGN_VCENTER,
+                creditScale, creditScale, creditName, shadowColor);
+            fntRenderString(gPS5SmallFont, dashX + 1, helperY + 1, ALIGN_LEFT | ALIGN_VCENTER,
+                creditScale, creditScale, creditDash, shadowColor);
+            fntRenderString(gPS5SmallFont, arabicX + 1, helperY + 1, ALIGN_LEFT | ALIGN_VCENTER,
+                creditScale, creditScale, creditArabic, shadowColor);
+
+            fntRenderString(gPS5SmallFont, nameX, helperY, ALIGN_LEFT | ALIGN_VCENTER,
+                creditScale, creditScale, creditName, textColor);
+            fntRenderString(gPS5SmallFont, dashX, helperY, ALIGN_LEFT | ALIGN_VCENTER,
+                creditScale, creditScale, creditDash, textColor);
+            fntRenderString(gPS5SmallFont, arabicX, helperY, ALIGN_LEFT | ALIGN_VCENTER,
+                creditScale, creditScale, creditArabic, textColor);
         }
 
         // 5. Draw Vertical Alphabet Carousel at the right end of the screen
