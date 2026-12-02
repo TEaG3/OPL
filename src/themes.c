@@ -2651,6 +2651,59 @@ static const char *getPS5DeviceLabel(item_list_t *support)
     return "";
 }
 
+/*
+ * NULD bridge helpers.  They reuse OPL's existing resolved item and artwork
+ * cache; no secondary catalogue or file scanner is introduced here.
+ */
+const char *nuldGetGameSourceLabel(item_list_t *support)
+{
+    return getPS5DeviceLabel(support);
+}
+
+void nuldDrawSelectedGameArtwork(struct menu_list *menu, submenu_list_t *item, int x, int y, int w, int h)
+{
+    const char *title;
+    item_list_t *support = NULL;
+    int sourceId = -1;
+    int isUnplugged = 0;
+    net_req_t *cacheEntry = NULL;
+    u8 cardR, cardG, cardB, bgR, bgG, bgB;
+    extern int gPS5ShowCoverImages;
+
+    if (menu == NULL || menu->item == NULL || item == NULL)
+        return;
+
+    title = submenuItemGetText(&item->item);
+    if (title == NULL)
+        title = "";
+
+    if (oplResolveGameItem(item->item.id, menu->item->userdata, &support, &sourceId) && support != NULL) {
+        char *prefix = support->itemGetPrefix ? support->itemGetPrefix(support) : NULL;
+        if (support->mode >= BDM_MODE && support->mode < ETH_MODE &&
+            (prefix == NULL || prefix[0] == '\0' || bdmIsUsbPathDisconnected(prefix)))
+            isUnplugged = 1;
+
+        cacheEntry = preparePS5CarouselCardMedia(menu, item, title, isUnplugged, 1);
+    }
+
+    getGameColors(title, &cardR, &cardG, &cardB, &bgR, &bgG, &bgB);
+    rmDrawRoundedRectWide(x - 5, y - 5, w + 10, h + 10, 12,
+        GS_SETREG_RGBA(bgR, bgG, bgB, 0x30));
+    rmDrawRoundedRectWide(x - 3, y - 3, w + 6, h + 6, 10,
+        GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x58));
+
+    if (gPS5ShowCoverImages && cacheEntry != NULL && cacheEntry->state == 2 &&
+        cacheEntry->hasTex == 1 && cacheEntry->coverTex.Mem != NULL) {
+        rmDrawRoundedCoverThumbnailWide(&cacheEntry->coverTex, x, y, w, h, 8);
+    } else {
+        rmDrawRoundedRectWide(x, y, w, h, 8,
+            GS_SETREG_RGBA(cardR, cardG, cardB, 0x76));
+        fntRenderString(gPS5BoldFont, x + (w / 2), y + (h / 2),
+            ALIGN_CENTER | ALIGN_VCENTER, 0.8f, 0.8f, "PS2",
+            GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x66));
+    }
+}
+
 static void drawPS5DeviceLoadingOverlay(void)
 {
     GSTEXTURE *loader = thmGetTexture(LOADER_ICON);

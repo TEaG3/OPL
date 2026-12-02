@@ -1,8 +1,9 @@
 name: PS2 Build
+# Build trigger for the NULD UI integration branch.
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/nuld-ui-port]
   pull_request:
     branches: [main]
   workflow_dispatch:

@@ -4,6 +4,7 @@
 #include "include/textures.h"
 #include "include/texcache.h"
 #include "include/menusys.h"
+#include "include/iosupport.h"
 
 enum ELEM_ATTRIBUTE_TYPE {
     ELEM_TYPE_ATTRIBUTE_TEXT = 0,
@@ -174,6 +175,8 @@ int thmGetPS5HeaderFont(void);
 int thmGetPS5SemiBoldFont(void);
 void drawPS5FocusPointer(int x, int y);
 void drawPS5GameHeaderArtwork(const char *title, int x, int y, int w, int h);
+const char *nuldGetGameSourceLabel(item_list_t *support);
+void nuldDrawSelectedGameArtwork(struct menu_list *menu, submenu_list_t *item, int x, int y, int w, int h);
 void rmDrawRoundedRect(int x, int y, int w, int h, int r, u64 color);
 void rmDrawRoundedRectWide(int x, int y, int w, int h, int r, u64 color);
 
