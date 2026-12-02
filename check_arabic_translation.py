@@ -7,6 +7,8 @@ from pathlib import Path
 
 import yaml
 
+from scripts.arabic_locale import is_arabic_locale
+
 ROOT = Path(__file__).resolve().parent
 BASE = yaml.safe_load((ROOT / "lng_tmpl" / "_base.yml").read_text(encoding="utf-8"))
 ARABIC_PATH = ROOT / "lng_src" / "Arabic.yml"
@@ -25,7 +27,7 @@ untranslated = sorted(
     if isinstance(value, list) and value and value[0] in {"untranslated", "same"}
 )
 empty = sorted(key for key, value in translations.items() if not isinstance(value, str) or not value.strip())
-wrong_locale = translations.get("LOCALE") not in {"Arabic", "العربية"}
+wrong_locale = not is_arabic_locale(arabic.get("LOCALE", translations.get("LOCALE")))
 latin_only = sorted(
     key for key, value in translations.items()
     if key != "LOCALE" and isinstance(value, str)
