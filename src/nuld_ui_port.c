@@ -98,9 +98,16 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     footerY = h - 54;
     titleFont = thmGetPS5TitleFont();
     bodyFont = gTheme ? gTheme->fonts[0] : titleFont;
+    if (titleFont < 0)
+        titleFont = FNT_DEFAULT;
+    if (bodyFont < 0)
+        bodyFont = FNT_DEFAULT;
+
     lang = lngGetValue();
     isArabic = (lang != NULL && strcmp(lang, "Arabic") == 0);
     position = nuldListPosition(menu, current, &total);
+    if (position <= 0 && total > 0)
+        position = 1;
 
     nuldFrame++;
     pulse = nuldFrame % 48;
