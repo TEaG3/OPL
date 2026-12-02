@@ -23,6 +23,12 @@ static void nuldText(int font, int x, int y, int align, const char *text, u64 co
         fntRenderString(font, x, y, align, 0, 0, text, color);
 }
 
+static void nuldTextBox(int font, int x, int y, int align, int width, int height, const char *text, u64 color)
+{
+    if (text != NULL && text[0] != '\0')
+        fntRenderString(font, x, y, align, width, height, text, color);
+}
+
 void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode)
 {
     item_list_t *support = NULL;
@@ -84,16 +90,18 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
         nuldText(titleFont, coverX + 33, coverY + 48, ALIGN_CENTER | ALIGN_VCENTER, "APP", primary);
     }
 
-    nuldText(titleFont, pad + 94, headerY + 22, ALIGN_LEFT, title, primary);
-    if (startup != NULL && startup[0] != '\0')
-        nuldText(bodyFont, pad + 94, headerY + 58, ALIGN_LEFT, startup, secondary);
-
     {
         int chipW = 116;
         int chipX = w - pad - chipW - 12;
         int chipY = headerY + 38;
+        int textX = pad + 94;
+        int textW = chipX - textX - 12;
         rmDrawRoundedRectWide(chipX, chipY, chipW, 30, 9, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x14));
-        nuldText(bodyFont, chipX + (chipW / 2), chipY + 8, ALIGN_CENTER | ALIGN_VCENTER, sourceLabel, primary);
+        nuldTextBox(titleFont, textX, headerY + 22, ALIGN_LEFT, textW, 28, title, primary);
+        if (startup != NULL && startup[0] != '\0')
+            nuldTextBox(bodyFont, textX, headerY + 58, ALIGN_LEFT, textW, 20, startup, secondary);
+        nuldTextBox(bodyFont, chipX + 8, chipY + 7, ALIGN_CENTER | ALIGN_VCENTER,
+            chipW - 16, 18, sourceLabel, primary);
     }
 
     rmDrawLine(pad + 94, headerY + 82, w - pad - 18, headerY + 82, edge);
