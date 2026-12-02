@@ -15,6 +15,7 @@
 #include "include/pad.h"
 #include "include/gui.h"
 #include "include/guigame.h"
+#include "include/nuld_ui_port.h"
 #include "include/dia.h"
 #include "include/system.h"
 #include "include/ioman.h"
@@ -2873,6 +2874,13 @@ void menuRenderMain(void)
         menuRenderElements(gTheme->mainElems.first);
         gTheme->itemsList = gTheme->gamesItemsList;
     }
+
+    /*
+     * NULD/newday visual layer: render only presentation after OPL's normal
+     * theme.  Selection, catalog ownership and launch callbacks stay in OPL.
+     */
+    if (gPS5Mode && gPS5ActiveTab == 0 && selected_item && selected_item->item && selected_item->item->current && list)
+        nuldUiRenderAdapter(selected_item->item->current, list, list->mode == APP_MODE);
 }
 
 void menuHandleInputMain()
