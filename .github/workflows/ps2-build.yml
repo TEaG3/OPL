@@ -1,4 +1,5 @@
 name: PS2 Build
+# Build trigger for the NULD UI integration branch.
 
 on:
   push:
