@@ -3406,13 +3406,16 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
         nextX = drawPS5IconAndText(SQUARE_ICON, _l(_STR_REFRESH), gPS5SemiBoldFont, nextX + 20, helperY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
         drawPS5IconAndText(TRIANGLE_ICON, _l(_STR_OPTIONS), gPS5SemiBoldFont, nextX + 20, helperY, actionColor);
 
-        // Arabic developer credit: one centered line, matching the requested final wording.
+        // Arabic developer credit: one centered line with a subtle UI-only shadow.
         {
             const char *credit = "تعريب المطور العراقي — TEa.G3";
             const float creditScale = 0.62f;
             int creditWidth = rmUnScaleX(fntCalcDimensions(gPS5SmallFont, credit)) * creditScale;
             int creditX = (screenWidth - creditWidth) / 2;
 
+            // Shadow pass only changes presentation; no engine/player behavior is touched.
+            fntRenderString(gPS5SmallFont, creditX + 1, helperY + 1, ALIGN_LEFT | ALIGN_VCENTER,
+                creditScale, creditScale, credit, GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x70));
             fntRenderString(gPS5SmallFont, creditX, helperY, ALIGN_LEFT | ALIGN_VCENTER,
                 creditScale, creditScale, credit, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
         }
