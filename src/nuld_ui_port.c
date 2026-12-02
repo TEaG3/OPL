@@ -4,77 +4,104 @@
 #include "include/renderman.h"
 #include "include/fntsys.h"
 #include "include/lang.h"
+#include "include/gui.h"
 #include <stdio.h>
 #include <string.h>
 
 /*
- * NULD/newday visual adapter.
+ * NULD/newday presentation adapter.
  *
- * This file intentionally owns presentation only.  It does not scan devices,
- * resolve ISO paths, load a second engine, or launch games.  The selected OPL
- * item and its existing launch callbacks remain authoritative.
- *
- * The geometry follows the source newday launcher: wide header, selected-game
- * identity, compact source/status chips, and a persistent controller footer.
+ * The game list, selection, source resolution and launch callbacks remain OPL
+ * owned.  The game carousel itself is the OPL carousel in themes.c: its
+ * existing filter, artwork cache and eased selection position are preserved.
+ * This adapter adds the NULD selected-cover plate, source chip and footer.
  */
 
-static void nuld_text(int font, int x, int y, int align, const char *text, u64 color)
+static void nuldText(int font, int x, int y, int align, const char *text, u64 color)
 {
-    if (text && *text)
+    if (text != NULL && text[0] != '\0')
         fntRenderString(font, x, y, align, 0, 0, text, color);
 }
 
-void nuldUiRenderAdapter(submenu_list_t *current, item_list_t *list, int appMode)
+void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode)
 {
-    int w, h;
+    item_list_t *support = NULL;
+    int sourceId = -1;
     const char *title = NULL;
     const char *startup = NULL;
-    int id = -1;
+    const char *sourceLabel = NULL;
+    int w, h;
+    int pad = 24;
+    int headerY = 50;
+    int footerY;
+    int titleFont;
+    int bodyFont;
+    int coverX, coverY;
+    int pulse;
+    u64 panel = GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x62);
+    u64 edge = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x20);
+    u64 primary = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80);
+    u64 secondary = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x54);
 
-    if (!current || !current->item || !list)
+    if (menu == NULL || menu->item == NULL || current == NULL)
         return;
 
-    id = current->item.id;
-    title = current->item.text;
-    if (list->itemGetStartup)
-        startup = list->itemGetStartup(list, id);
+    if (oplResolveGameItem(current->item.id, (item_list_t *)menu->item->userdata, &support, &sourceId) && support != NULL) {
+        if (support->itemGetName != NULL)
+            title = support->itemGetName(support, sourceId);
+        if (support->itemGetStartup != NULL)
+            startup = support->itemGetStartup(support, sourceId);
+        sourceLabel = appMode ? "APP" : nuldGetGameSourceLabel(support);
+    }
+
+    if (title == NULL || title[0] == '\0')
+        title = submenuItemGetText(&current->item);
+    if (sourceLabel == NULL || sourceLabel[0] == '\0')
+        sourceLabel = appMode ? "APP" : "OPL";
 
     rmGetScreenExtents(&w, &h);
+    footerY = h - 44;
+    titleFont = thmGetPS5TitleFont();
+    bodyFont = gTheme ? gTheme->fonts[0] : titleFont;
 
-    /*
-     * The original newday launcher keeps the selected game identity readable
-     * above the carousel and reserves a quiet footer for controls.  OPL's
-     * existing renderer still owns the artwork and all interaction.
-     */
-    const int pad = 36;
-    const int headerY = 28;
-    const int footerY = h - 48;
-    const u64 panel = GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x66);
-    const u64 edge = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x18);
-    const u64 primary = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80);
-    const u64 secondary = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x48);
-    int titleFont = thmGetPS5TitleFont();
-    int smallFont = gTheme ? gTheme->fonts[0] : titleFont;
+    /* Gentle 4-pixel bob; the horizontal carousel easing stays in OPL. */
+    pulse = guiFrameId % 48;
+    if (pulse > 24)
+        pulse = 48 - pulse;
+    pulse = (pulse * 4) / 24;
 
-    rmDrawRoundedRectWide(pad, headerY, w - pad * 2, 58, 10, panel);
-    rmDrawRoundedRectWide(pad, footerY - 8, w - pad * 2, 30, 10, panel);
-    rmDrawLine(pad + 18, headerY + 57, w - pad - 18, headerY + 57, edge);
+    rmDrawRoundedRectWide(pad, headerY, w - (pad * 2), 116, 12, panel);
+    rmDrawRoundedRectWide(pad + 1, headerY + 1, w - (pad * 2) - 2, 114, 11, edge);
+    rmDrawRoundedRectWide(pad, footerY - 8, w - (pad * 2), 30, 10, panel);
 
-    nuld_text(titleFont, pad + 22, headerY + 16, ALIGN_LEFT, title, primary);
-
-    if (startup && *startup) {
-        char idText[32];
-        snprintf(idText, sizeof(idText), "%s", startup);
-        nuld_text(smallFont, w - pad - 22, headerY + 18,
-                  ALIGN_RIGHT, idText, secondary);
+    coverX = pad + 12;
+    coverY = headerY + 10 - pulse;
+    if (!appMode)
+        nuldDrawSelectedGameArtwork(menu, current, coverX, coverY, 66, 96);
+    else {
+        rmDrawRoundedRectWide(coverX - 3, coverY - 3, 72, 102, 10, edge);
+        rmDrawRoundedRectWide(coverX, coverY, 66, 96, 8, GS_SETREG_RGBA(0x30, 0x48, 0x68, 0x70));
+        nuldText(titleFont, coverX + 33, coverY + 48, ALIGN_CENTER | ALIGN_VCENTER, "APP", primary);
     }
 
-    nuld_text(smallFont, pad + 22, footerY + 7, ALIGN_LEFT,
-              appMode ? "APPS" : "OPL", secondary);
+    nuldText(titleFont, pad + 94, headerY + 22, ALIGN_LEFT, title, primary);
+    if (startup != NULL && startup[0] != '\0')
+        nuldText(bodyFont, pad + 94, headerY + 58, ALIGN_LEFT, startup, secondary);
 
     {
-        const char *hint = "LEFT / RIGHT  SELECT     CROSS  START";
-        nuld_text(smallFont, w - pad - 22, footerY + 7, ALIGN_RIGHT,
-                  hint, secondary);
+        int chipW = 116;
+        int chipX = w - pad - chipW - 12;
+        int chipY = headerY + 38;
+        rmDrawRoundedRectWide(chipX, chipY, chipW, 30, 9, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x14));
+        nuldText(bodyFont, chipX + (chipW / 2), chipY + 8, ALIGN_CENTER | ALIGN_VCENTER, sourceLabel, primary);
     }
+
+    rmDrawLine(pad + 94, headerY + 82, w - pad - 18, headerY + 82, edge);
+    nuldText(bodyFont, pad + 94, headerY + 91, ALIGN_LEFT,
+        appMode ? "APPLICATION" : "PLAYSTATION 2  /  OPL", secondary);
+
+    nuldText(bodyFont, pad + 14, footerY + 7, ALIGN_LEFT,
+        "UP / DOWN  FILTER     LEFT / RIGHT  MOVE", secondary);
+    nuldText(bodyFont, w - pad - 14, footerY + 7, ALIGN_RIGHT,
+        "CROSS  PLAY     SQUARE  REFRESH", primary);
 }
