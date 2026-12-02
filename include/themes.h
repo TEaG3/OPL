@@ -4,6 +4,7 @@
 #include "include/textures.h"
 #include "include/texcache.h"
 #include "include/menusys.h"
+#include "include/iosupport.h"
 
 enum ELEM_ATTRIBUTE_TYPE {
     ELEM_TYPE_ATTRIBUTE_TEXT = 0,
