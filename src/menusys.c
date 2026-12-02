@@ -2880,7 +2880,7 @@ void menuRenderMain(void)
      * theme.  Selection, catalog ownership and launch callbacks stay in OPL.
      */
     if (gPS5Mode && gPS5ActiveTab == 0 && selected_item && selected_item->item && selected_item->item->current && list)
-        nuldUiRenderAdapter(selected_item->item->current, list, list->mode == APP_MODE);
+        nuldUiRenderAdapter(selected_item, selected_item->item->current, list->mode == APP_MODE);
 }
 
 void menuHandleInputMain()
