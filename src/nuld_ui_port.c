@@ -44,6 +44,7 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     int bodyFont;
     int coverX, coverY;
     int pulse;
+    static int nuldFrame;
     int isArabic;
     const char *lang;
     u64 panel = GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x62);
@@ -75,7 +76,8 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     isArabic = (lang != NULL && strcmp(lang, "Arabic") == 0);
 
     /* Gentle 4-pixel bob; the horizontal carousel easing stays in OPL. */
-    pulse = guiFrameId % 48;
+    nuldFrame++;
+    pulse = nuldFrame % 48;
     if (pulse > 24)
         pulse = 48 - pulse;
     pulse = (pulse * 4) / 24;
@@ -102,8 +104,11 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
         int textW = chipX - textX - 12;
         rmDrawRoundedRectWide(chipX, chipY, chipW, 30, 9, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x14));
         nuldTextBox(titleFont, textX, headerY + 22, ALIGN_LEFT, textW, 28, title, primary);
-        if (startup != NULL && startup[0] != '\0')
-            nuldTextBox(bodyFont, textX, headerY + 58, ALIGN_LEFT, textW, 20, startup, secondary);
+        if (startup != NULL && startup[0] != '\0') {
+            char gameIdLine[96];
+            snprintf(gameIdLine, sizeof(gameIdLine), "%s  |  %s", startup, isArabic ? "معرّف اللعبة" : "GAME ID");
+            nuldTextBox(bodyFont, textX, headerY + 58, ALIGN_LEFT, textW, 20, gameIdLine, secondary);
+        }
         nuldTextBox(bodyFont, chipX + 8, chipY + 7, ALIGN_CENTER | ALIGN_VCENTER,
             chipW - 16, 18, sourceLabel, primary);
     }
