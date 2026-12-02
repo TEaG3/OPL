@@ -70,11 +70,11 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.3-arabic-nuld-shaping
+          tag_name: v1.2.4-arabic-final-ui
           target_commitish: ${{ github.sha }}
-          name: OPL 1.2.3 - Arabic NULD UI and Arabic Shaping
+          name: OPL 1.2.4 - Arabic Final UI Edition
           body: |
-            النسخة العربية من OPL بواجهة NULD UI وتعريب شامل لعناصرها مع دعم تشكيل الحروف العربية.
+            الإصدار العربي النهائي من OPL بواجهة NULD UI، مع دعم تشكيل الحروف العربية وتحسين عرض اعتماد التعريب في سطر واحد.
 
             - الترجمة العربية مضمّنة داخل PS2L.ELF.
             - الخط العربي مضمّن داخل PS2L.ELF.
@@ -87,7 +87,8 @@ jobs:
             - عرض فهرس ألعاب عربي ومطابقة عناوين الألعاب العربية بالحروف.
             - حماية الخط العربي من الاستبدال بخط Roboto.
             - اختيار قائمة الألعاب قبل إنهاء شاشة البداية.
-            - محرك OPL ومصادر USB/HDD/SMB وآلية تشغيل الألعاب دون تغيير.
+            - اعتماد المطور يظهر بسطر واحد: تعريب المطور العراقي — TEa.G3، مع ظل خفيف.
+            - التغييرات محصورة في الواجهة والتعريب؛ لم تُعدّل آلية محرك OPL أو مصادر USB/HDD/SMB أو تشغيل الألعاب.
 
             المعرب: المطور العراقي TEa.G3
           files: |
