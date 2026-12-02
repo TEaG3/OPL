@@ -2680,7 +2680,7 @@ void nuldDrawSelectedGameArtwork(struct menu_list *menu, submenu_list_t *item, i
     if (oplResolveGameItem(item->item.id, menu->item->userdata, &support, &sourceId) && support != NULL) {
         char *prefix = support->itemGetPrefix ? support->itemGetPrefix(support) : NULL;
         if (support->mode >= BDM_MODE && support->mode < ETH_MODE &&
-            (prefix == NULL || prefix[0] == '\\0' || bdmIsUsbPathDisconnected(prefix)))
+            (prefix == NULL || prefix[0] == '\0' || bdmIsUsbPathDisconnected(prefix)))
             isUnplugged = 1;
 
         cacheEntry = preparePS5CarouselCardMedia(menu, item, title, isUnplugged, 1);
