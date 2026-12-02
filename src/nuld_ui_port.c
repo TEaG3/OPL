@@ -29,6 +29,31 @@ static void nuldTextBox(int font, int x, int y, int align, int width, int height
         fntRenderString(font, x, y, align, width, height, text, color);
 }
 
+static int nuldListPosition(menu_list_t *menu, submenu_list_t *current, int *total)
+{
+    submenu_list_t *it;
+    int pos = 0, count = 0;
+    if (!menu || !menu->item) return 0;
+    for (it = menu->item->submenu; it; it = it->next) {
+        if (!it->item.visible) continue;
+        count++;
+        if (it == current) pos = count;
+    }
+    if (total) *total = count;
+    return pos;
+}
+
+static int nuldTag(int font, int x, int y, const char *text, u64 border, u64 textColor)
+{
+    int tw;
+    if (!text || !text[0]) return x;
+    tw = rmUnScaleX(fntCalcDimensions(font, text)) + 20;
+    rmDrawRoundedRectWide(x, y, tw, 24, 8, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x10));
+    rmDrawRoundedRectWide(x, y, tw, 24, 8, border);
+    fntRenderString(font, x + 10, y + 5, ALIGN_LEFT | ALIGN_VCENTER, 0, 0, text, textColor);
+    return x + tw + 7;
+}
+
 void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode)
 {
     item_list_t *support = NULL;
@@ -36,9 +61,9 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     const char *title = NULL;
     const char *startup = NULL;
     const char *sourceLabel = NULL;
-    int w, h;
+    int w, h, total = 0, position;
     int pad = 24;
-    int headerY = 50;
+    int headerY = 38;
     int footerY;
     int titleFont;
     int bodyFont;
@@ -49,6 +74,7 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     const char *lang;
     u64 panel = GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x62);
     u64 edge = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x20);
+    u64 acid = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x70);
     u64 primary = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80);
     u64 secondary = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x54);
 
@@ -69,62 +95,101 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
         sourceLabel = appMode ? "APP" : "OPL";
 
     rmGetScreenExtents(&w, &h);
-    footerY = h - 44;
+    footerY = h - 54;
     titleFont = thmGetPS5TitleFont();
     bodyFont = gTheme ? gTheme->fonts[0] : titleFont;
     lang = lngGetValue();
     isArabic = (lang != NULL && strcmp(lang, "Arabic") == 0);
+    position = nuldListPosition(menu, current, &total);
 
-    /* Gentle 4-pixel bob; the horizontal carousel easing stays in OPL. */
     nuldFrame++;
     pulse = nuldFrame % 48;
-    if (pulse > 24)
-        pulse = 48 - pulse;
+    if (pulse > 24) pulse = 48 - pulse;
     pulse = (pulse * 4) / 24;
 
-    rmDrawRoundedRectWide(pad, headerY, w - (pad * 2), 116, 12, panel);
-    rmDrawRoundedRectWide(pad + 1, headerY + 1, w - (pad * 2) - 2, 114, 11, edge);
-    rmDrawRoundedRectWide(pad, footerY - 8, w - (pad * 2), 30, 10, panel);
+    /* Newday header: selected game identity and compact metadata tags. */
+    nuldText(titleFont, pad + 8, 18, ALIGN_LEFT | ALIGN_VCENTER,
+        isArabic ? "OPL العربي" : "OPL Arabic", primary);
+    rmDrawLine(pad + 8, headerY + 8, w - pad - 8, headerY + 8, edge);
 
-    coverX = pad + 12;
-    coverY = headerY + 10 - pulse;
+    coverX = pad + 18;
+    coverY = headerY + 28 - pulse;
     if (!appMode)
-        nuldDrawSelectedGameArtwork(menu, current, coverX, coverY, 66, 96);
+        nuldDrawSelectedGameArtwork(menu, current, coverX, coverY, 92, 126);
     else {
-        rmDrawRoundedRectWide(coverX - 3, coverY - 3, 72, 102, 10, edge);
-        rmDrawRoundedRectWide(coverX, coverY, 66, 96, 8, GS_SETREG_RGBA(0x30, 0x48, 0x68, 0x70));
-        nuldText(titleFont, coverX + 33, coverY + 48, ALIGN_CENTER | ALIGN_VCENTER, "APP", primary);
+        rmDrawRoundedRectWide(coverX - 3, coverY - 3, 98, 132, 10, edge);
+        rmDrawRoundedRectWide(coverX, coverY, 92, 126, 8, GS_SETREG_RGBA(0x30, 0x48, 0x68, 0x70));
+        nuldText(titleFont, coverX + 46, coverY + 63, ALIGN_CENTER | ALIGN_VCENTER, "APP", primary);
     }
 
     {
-        int chipW = 116;
-        int chipX = w - pad - chipW - 12;
-        int chipY = headerY + 38;
-        int textX = pad + 94;
-        int textW = chipX - textX - 12;
-        rmDrawRoundedRectWide(chipX, chipY, chipW, 30, 9, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x14));
-        nuldTextBox(titleFont, textX, headerY + 22, ALIGN_LEFT, textW, 28, title, primary);
-        if (startup != NULL && startup[0] != '\0') {
-            char gameIdLine[96];
-            snprintf(gameIdLine, sizeof(gameIdLine), "%s  |  %s", startup, isArabic ? "معرّف اللعبة" : "GAME ID");
-            nuldTextBox(bodyFont, textX, headerY + 58, ALIGN_LEFT, textW, 20, gameIdLine, secondary);
+        int textX = coverX + 112;
+        int right = w - pad - 12;
+        int titleW = right - textX;
+        int tagX = textX;
+        char gameIdLine[96];
+        char posLine[32];
+
+        nuldTextBox(titleFont, textX, headerY + 34, ALIGN_LEFT, titleW, 34, title, primary);
+
+        if (startup && startup[0]) {
+            snprintf(gameIdLine, sizeof(gameIdLine), "%s", startup);
+            nuldTextBox(bodyFont, textX, headerY + 68, ALIGN_LEFT, titleW, 20, gameIdLine, secondary);
         }
-        nuldTextBox(bodyFont, chipX + 8, chipY + 7, ALIGN_CENTER | ALIGN_VCENTER,
-            chipW - 16, 18, sourceLabel, primary);
+
+        tagX = nuldTag(bodyFont, tagX, headerY + 96,
+            sourceLabel, acid, primary);
+
+        if (startup && startup[0] && !appMode)
+            tagX = nuldTag(bodyFont, tagX, headerY + 96,
+                isArabic ? "معرّف اللعبة" : "GAME ID", edge, secondary);
+
+        if (!appMode)
+            tagX = nuldTag(bodyFont, tagX, headerY + 96,
+                isArabic ? "تشغيل OPL" : "OPL ENGINE", edge, secondary);
+
+        snprintf(posLine, sizeof(posLine), "%02d / %02d", position, total);
+        nuldText(bodyFont, right, headerY + 126, ALIGN_RIGHT | ALIGN_VCENTER,
+            posLine, secondary);
     }
 
-    rmDrawLine(pad + 94, headerY + 82, w - pad - 18, headerY + 82, edge);
-    nuldText(bodyFont, pad + 94, headerY + 91, ALIGN_LEFT,
-        appMode ? "APPLICATION" : (isArabic ? "ألعاب بلايستيشن 2" : "PLAYSTATION 2  /  OPL"), secondary);
+    /* A newday-style centered view indicator, shown briefly but without
+       changing OPL's actual view mode or navigation state. */
+    {
+        const char *view = isArabic ? "عرض الألعاب" : "GAME VIEW";
+        int vw = rmUnScaleX(fntCalcDimensions(bodyFont, view)) + 42;
+        int vx = (w - vw) / 2;
+        int vy = h - 92;
+        rmDrawRoundedRectWide(vx, vy, vw, 30, 10, panel);
+        rmDrawRoundedRectWide(vx, vy, vw, 30, 10, acid);
+        nuldText(bodyFont, vx + vw / 2, vy + 15,
+            ALIGN_CENTER | ALIGN_VCENTER, view, primary);
+    }
 
+    /* Newday footer: OPL remains the owner of every action. */
+    rmDrawRoundedRectWide(pad, footerY, w - (pad * 2), 34, 10, panel);
     if (isArabic) {
-        nuldText(bodyFont, pad + 14, footerY + 7, ALIGN_LEFT, "تصفية القائمة", secondary);
-        nuldText(bodyFont, pad + 108, footerY + 7, ALIGN_LEFT, "تنقّل بين الألعاب", secondary);
-        nuldText(bodyFont, w - pad - 14, footerY + 7, ALIGN_RIGHT, "تشغيل  |  خيارات  |  تحديث", primary);
+        nuldText(bodyFont, pad + 14, footerY + 8, ALIGN_LEFT,
+            "L1 / R1  الفلاتر", secondary);
+        nuldText(bodyFont, w / 2, footerY + 8, ALIGN_CENTER,
+            "◀ / ▶  التنقّل", secondary);
+        nuldText(bodyFont, w - pad - 14, footerY + 8, ALIGN_RIGHT,
+            "✕ تشغيل   □ تحديث   △ خيارات", primary);
     } else {
-        nuldText(bodyFont, pad + 14, footerY + 7, ALIGN_LEFT,
-            "UP/DOWN  FILTER     LEFT/RIGHT  MOVE", secondary);
-        nuldText(bodyFont, w - pad - 14, footerY + 7, ALIGN_RIGHT,
-            "CROSS  PLAY     SQUARE  REFRESH", primary);
+        nuldText(bodyFont, pad + 14, footerY + 8, ALIGN_LEFT,
+            "L1 / R1  FILTERS", secondary);
+        nuldText(bodyFont, w / 2, footerY + 8, ALIGN_CENTER,
+            "LEFT / RIGHT  NAVIGATE", secondary);
+        nuldText(bodyFont, w - pad - 14, footerY + 8, ALIGN_RIGHT,
+            "CROSS PLAY   SQUARE REFRESH   TRIANGLE OPTIONS", primary);
     }
+
+    /* Developer credit stays inside the safe area and never participates in
+       selection, launching, or catalogue state. */
+    if (isArabic)
+        nuldText(bodyFont, w - pad - 14, footerY - 18, ALIGN_RIGHT,
+            "تعريب وتطوير TEa.G3 العراقي", secondary);
+    else
+        nuldText(bodyFont, w - pad - 14, footerY - 18, ALIGN_RIGHT,
+            "Arabic UI by TEa.G3", secondary);
 }
