@@ -2687,6 +2687,8 @@ void nuldDrawSelectedGameArtwork(struct menu_list *menu, submenu_list_t *item, i
     }
 
     getGameColors(title, &cardR, &cardG, &cardB, &bgR, &bgG, &bgB);
+    rmDrawRoundedRectWide(x - 5, y - 5, w + 10, h + 10, 12,
+        GS_SETREG_RGBA(bgR, bgG, bgB, 0x30));
     rmDrawRoundedRectWide(x - 3, y - 3, w + 6, h + 6, 10,
         GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x58));
 
