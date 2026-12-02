@@ -44,6 +44,8 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     int bodyFont;
     int coverX, coverY;
     int pulse;
+    int isArabic;
+    const char *lang;
     u64 panel = GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x62);
     u64 edge = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x20);
     u64 primary = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80);
@@ -69,6 +71,8 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     footerY = h - 44;
     titleFont = thmGetPS5TitleFont();
     bodyFont = gTheme ? gTheme->fonts[0] : titleFont;
+    lang = lngGetValue();
+    isArabic = (lang != NULL && strcmp(lang, "Arabic") == 0);
 
     /* Gentle 4-pixel bob; the horizontal carousel easing stays in OPL. */
     pulse = guiFrameId % 48;
@@ -106,10 +110,16 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
 
     rmDrawLine(pad + 94, headerY + 82, w - pad - 18, headerY + 82, edge);
     nuldText(bodyFont, pad + 94, headerY + 91, ALIGN_LEFT,
-        appMode ? "APPLICATION" : "PLAYSTATION 2  /  OPL", secondary);
+        appMode ? "APPLICATION" : (isArabic ? "ألعاب بلايستيشن 2" : "PLAYSTATION 2  /  OPL"), secondary);
 
-    nuldText(bodyFont, pad + 14, footerY + 7, ALIGN_LEFT,
-        "UP / DOWN  FILTER     LEFT / RIGHT  MOVE", secondary);
-    nuldText(bodyFont, w - pad - 14, footerY + 7, ALIGN_RIGHT,
-        "CROSS  PLAY     SQUARE  REFRESH", primary);
+    if (isArabic) {
+        nuldText(bodyFont, pad + 14, footerY + 7, ALIGN_LEFT, "تصفية القائمة", secondary);
+        nuldText(bodyFont, pad + 108, footerY + 7, ALIGN_LEFT, "تنقّل بين الألعاب", secondary);
+        nuldText(bodyFont, w - pad - 14, footerY + 7, ALIGN_RIGHT, "تشغيل  |  خيارات  |  تحديث", primary);
+    } else {
+        nuldText(bodyFont, pad + 14, footerY + 7, ALIGN_LEFT,
+            "UP/DOWN  FILTER     LEFT/RIGHT  MOVE", secondary);
+        nuldText(bodyFont, w - pad - 14, footerY + 7, ALIGN_RIGHT,
+            "CROSS  PLAY     SQUARE  REFRESH", primary);
+    }
 }
