@@ -176,6 +176,7 @@ int thmGetPS5SemiBoldFont(void);
 void drawPS5FocusPointer(int x, int y);
 void drawPS5GameHeaderArtwork(const char *title, int x, int y, int w, int h);
 const char *nuldGetGameSourceLabel(item_list_t *support);
+int nuldIsGameItemVisible(struct menu_list *menu, struct submenu_list *item);
 void nuldDrawSelectedGameArtwork(struct menu_list *menu, submenu_list_t *item, int x, int y, int w, int h);
 void rmDrawRoundedRect(int x, int y, int w, int h, int r, u64 color);
 void rmDrawRoundedRectWide(int x, int y, int w, int h, int r, u64 color);
