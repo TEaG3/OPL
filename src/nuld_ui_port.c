@@ -108,6 +108,12 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     if (position <= 0 && total > 0)
         position = 1;
 
+    /* NULD owns the presentation layer; OPL keeps ownership of catalog, input,
+       source resolution and launching. Paint an opaque canvas so the legacy
+       theme is not merely visible underneath the new layout. */
+    rmDrawRect(0, 0, w, h, GS_SETREG_RGBA(0x03, 0x06, 0x0F, 0xFF));
+    rmDrawRect(0, h / 2, w, h / 2, GS_SETREG_RGBA(0x05, 0x0B, 0x18, 0xFF));
+
     nuldFrame++;
     pulse = nuldFrame % 48;
     if (pulse > 24) pulse = 48 - pulse;
