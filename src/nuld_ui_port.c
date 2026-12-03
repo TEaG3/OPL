@@ -230,6 +230,20 @@ static void nuldDrawChrome(const nuld_theme_t *t, int x, int y, int w, int h, in
         rmDrawRoundedRectWide(x - 2, y - 2, w + 4, h + 4, 8, accent);
 }
 
+static submenu_list_t *nuldFindVisibleNeighbor(menu_list_t *menu,
+                                                        submenu_list_t *from,
+                                                        int direction)
+{
+    submenu_list_t *candidate = from != NULL
+        ? (direction < 0 ? from->prev : from->next)
+        : NULL;
+
+    while (candidate != NULL && !nuldIsGameItemVisible(menu, candidate))
+        candidate = direction < 0 ? candidate->prev : candidate->next;
+
+    return candidate;
+}
+
 /* Render a small OPL-backed game strip in NULD's main library view. */
 static void nuldDrawCarousel(menu_list_t *menu, submenu_list_t *current,
                              const nuld_theme_t *t, int bodyFont, int screenW, int top)
@@ -248,9 +262,9 @@ static void nuldDrawCarousel(menu_list_t *menu, submenu_list_t *current,
         const char *label;
 
         for (walk = 0; walk < distance && candidate != NULL; walk++)
-            candidate = offset < 0 ? candidate->prev : candidate->next;
+            candidate = nuldFindVisibleNeighbor(menu, candidate, offset < 0 ? -1 : 1);
 
-        if (candidate == NULL)
+        if (candidate == NULL || !nuldIsGameItemVisible(menu, candidate))
             continue;
 
         x = screenW / 2 + offset * step - cardW / 2;
