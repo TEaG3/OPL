@@ -151,7 +151,7 @@ static void nuldDrawBackground(const nuld_theme_t *t, int w, int h, int frame)
         /* Liquid/Onda: animated wave lines. */
         for (y = 150; y < h - 30; y += 28) {
             int shift = (frame * (y / 28 + 1)) % 36;
-            rmDrawLine(-36 + shift, y, w + shift, y, nuldRgbToGs(t->accent, 0x35), 0);
+            rmDrawLine(-36 + shift, y, w + shift, y, nuldRgbToGs(t->accent, 0x35));
         }
         break;
     case 6:
@@ -159,7 +159,7 @@ static void nuldDrawBackground(const nuld_theme_t *t, int w, int h, int frame)
         /* Orbit: concentric guide lines. */
         for (y = 90; y < 420; y += 46)
             rmDrawLine(w / 2 - y, 300 + y / 3, w / 2 + y, 300 + y / 3,
-                nuldRgbToGs(t->edge, 0x30), 0);
+                nuldRgbToGs(t->edge, 0x30));
         break;
     case 8:
         /* Techstep: hard grid. */
@@ -171,9 +171,9 @@ static void nuldDrawBackground(const nuld_theme_t *t, int w, int h, int frame)
     case 9:
         /* Wireframe: perspective fan. */
         for (x = 0; x < w; x += 48)
-            rmDrawLine(w / 2, h - 90, x, 160, nuldRgbToGs(t->accent, 0x42), 0);
+            rmDrawLine(w / 2, h - 90, x, 160, nuldRgbToGs(t->accent, 0x42));
         for (y = 180; y < h; y += 30)
-            rmDrawLine(0, y, w, y + (y - 180) / 8, nuldRgbToGs(t->accent, 0x28), 0);
+            rmDrawLine(0, y, w, y + (y - 180) / 8, nuldRgbToGs(t->accent, 0x28));
         break;
     case 10:
         /* Neuro/Fosforo: bars/scanline character. */
@@ -185,7 +185,7 @@ static void nuldDrawBackground(const nuld_theme_t *t, int w, int h, int frame)
     default:
         /* Papel: quiet paper rules. */
         for (y = 86; y < h - 70; y += 54)
-            rmDrawLine(34, y, w - 34, y, nuldRgbToGs(t->edge, 0x45), 0);
+            rmDrawLine(34, y, w - 34, y, nuldRgbToGs(t->edge, 0x45));
         break;
     }
 }
@@ -264,7 +264,7 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
         isArabic ? "OPL العربي" : "OPL Arabic",
         nuldRgbToGs(t->text, 0xE0));
     rmDrawLine(pad + 8, headerY + 8, w - pad - 8, headerY + 8,
-        nuldRgbToGs(t->edge, 0x80), 0);
+        nuldRgbToGs(t->edge, 0x80));
 
     coverX = pad + 18;
     coverY = headerY + 28;
