@@ -303,10 +303,15 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     const char *lang;
     const nuld_theme_t *t;
 
-    if (menu == NULL || menu->item == NULL || current == NULL)
+    if (menu == NULL || menu->item == NULL)
         return;
 
-    if (oplResolveGameItem(current->item.id, (item_list_t *)menu->item->userdata, &support, &sourceId) && support != NULL) {
+    lang = lngGetValue();
+    isArabic = (lang != NULL && strcmp(lang, "Arabic") == 0);
+
+    if (current != NULL &&
+        oplResolveGameItem(current->item.id, (item_list_t *)menu->item->userdata, &support, &sourceId) &&
+        support != NULL) {
         if (support->itemGetName != NULL)
             title = support->itemGetName(support, sourceId);
         if (support->itemGetStartup != NULL)
@@ -315,7 +320,8 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     }
 
     if (title == NULL || title[0] == '\0')
-        title = submenuItemGetText(&current->item);
+        title = current != NULL ? submenuItemGetText(&current->item) :
+            (isArabic ? "لا توجد ألعاب" : "NO GAMES FOUND");
     if (sourceLabel == NULL || sourceLabel[0] == '\0')
         sourceLabel = appMode ? "APP" : "OPL";
 
@@ -328,10 +334,8 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     if (bodyFont < 0)
         bodyFont = FNT_DEFAULT;
 
-    lang = lngGetValue();
-    isArabic = (lang != NULL && strcmp(lang, "Arabic") == 0);
     position = nuldListPosition(menu, current, &total);
-    if (position <= 0 && total > 0)
+    if (current != NULL && position <= 0 && total > 0)
         position = 1;
 
     themeId = nuldThemeIndex();
@@ -351,15 +355,16 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
 
     coverX = pad + 18;
     coverY = headerY + 28;
-    if (!appMode) {
+    if (!appMode && current != NULL) {
         nuldDrawSelectedGameArtwork(menu, current, coverX, coverY, 92, 126);
         nuldDrawChrome(t, coverX, coverY, 92, 126, 1);
     } else {
+        const char *placeholder = appMode ? "APP" : "PS2";
         rmDrawRoundedRectWide(coverX, coverY, 92, 126, 8,
             nuldRgbToGs(t->panel, 0xC0));
         nuldDrawChrome(t, coverX, coverY, 92, 126, 1);
         nuldText(titleFont, coverX + 46, coverY + 63,
-            ALIGN_CENTER | ALIGN_VCENTER, "APP", nuldRgbToGs(t->text, 0xD0));
+            ALIGN_CENTER | ALIGN_VCENTER, placeholder, nuldRgbToGs(t->text, 0xD0));
     }
 
     {
@@ -399,11 +404,15 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     }
 
     /* OPL submenu entries remain the source of truth for the visible game strip. */
-    if (!appMode) {
+    if (!appMode && current != NULL) {
         nuldText(bodyFont, pad + 18, 218, ALIGN_LEFT | ALIGN_VCENTER,
             isArabic ? "مكتبة الألعاب" : "GAME LIBRARY",
             nuldRgbToGs(t->label, 0xD0));
         nuldDrawCarousel(menu, current, t, bodyFont, w, 214);
+    } else if (!appMode) {
+        nuldText(bodyFont, w / 2, 268, ALIGN_CENTER | ALIGN_VCENTER,
+            isArabic ? "لا توجد ألعاب في القائمة" : "NO GAMES FOUND",
+            nuldRgbToGs(t->text2, 0xD0));
     }
 
     /* NULD-style centered library indicator. */
