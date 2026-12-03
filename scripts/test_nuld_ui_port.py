@@ -41,7 +41,19 @@ class NuldUiPortRegressionTests(unittest.TestCase):
     def test_theme_cleanup_skips_builtin_palette_entries(self) -> None:
         self.assertIn("themes[i].filePath != NULL", self.themes)
 
-    def test_play_hint_uses_opl_confirm_button_setting(self) -> None:
+    def test_game_position_counter_uses_the_same_filters_as_the_carousel(self) -> None:
+        start = self.port.index("static int nuldListPosition")
+        end = self.port.index("\nstatic int nuldTag", start)
+        block = self.port[start:end]
+        self.assertIn("applyGameFilters && !nuldIsGameItemVisible(menu, it)", block)
+        self.assertIn("nuldListPosition(menu, current, &total, !appMode)", self.port)
+        self.assertNotIn("position = 1", self.port)
+
+    def test_footer_hints_match_native_opl_controls(self) -> None:
+        self.assertIn('"L1 / R1  التبويبات · ↑ / ↓ الحروف"', self.port)
+        self.assertIn('"◀ / ▶  الألعاب"', self.port)
+        self.assertIn('"L1 / R1 TABS · UP / DOWN A-Z"', self.port)
+        self.assertIn('"LEFT / RIGHT GAMES"', self.port)
         self.assertIn("gSelectButton == KEY_CIRCLE", self.port)
         self.assertIn("actionHint", self.port)
 
