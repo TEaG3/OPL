@@ -2865,13 +2865,46 @@ static void menuRenderElements(theme_element_t *elem)
 
 void menuRenderMain(void)
 {
-    item_list_t *list;
+    item_list_t *render_item = selected_item;
+    item_list_t *list = NULL;
 
-    /* A deferred menu rebuild may briefly leave no selected menu. */
-    if (selected_item == NULL || selected_item->item == NULL)
+    /*
+     * NULD is the presentation layer for the games tab. Do not render the
+     * legacy OPL game layout first and then paint a full-screen NULD layer
+     * over it: doing so wastes the frame and can leave two render pipelines
+     * fighting over the same frame during a deferred list rebuild.
+     *
+     * NULD still receives the OPL menu/list objects, so OPL remains the
+     * owner of catalog enumeration, filters, selection and launch callbacks.
+     */
+    if (gPS5ActiveTab == 0) {
+        if (render_item != NULL && render_item->item != NULL)
+            list = (item_list_t *)render_item->item->userdata;
+        else if (menu != NULL && menu->item != NULL)
+            list = (item_list_t *)menu->item->userdata;
+
+        /*
+         * A rebuild can temporarily leave selected_item/current NULL. NULD
+         * has an explicit empty-list state, so let it render that state
+         * instead of returning before the presentation pass.
+         */
+        if (list != NULL && list->mode != APP_MODE) {
+            nuldUiRenderAdapter(render_item != NULL && render_item->item != NULL ? render_item : menu,
+                                render_item != NULL && render_item->item != NULL ? render_item->item->current : NULL,
+                                0);
+            return;
+        }
+    }
+
+    /*
+     * Apps/settings and all non-games screens keep the native OPL renderer.
+     * This preserves the existing OPL menu element system outside the NULD
+     * games presentation.
+     */
+    if (render_item == NULL || render_item->item == NULL)
         return;
 
-    list = (item_list_t *)selected_item->item->userdata;
+    list = (item_list_t *)render_item->item->userdata;
     if (list == NULL)
         return;
 
@@ -2882,14 +2915,6 @@ void menuRenderMain(void)
         menuRenderElements(gTheme->mainElems.first);
         gTheme->itemsList = gTheme->gamesItemsList;
     }
-
-    /*
-     * NULD owns the main games presentation only. The native PS5 apps and
-     * settings tabs must remain visible and are rendered by OPL itself.
-     * Selection, catalog ownership and launch callbacks stay in OPL.
-     */
-    if (gPS5ActiveTab == 0)
-        nuldUiRenderAdapter(selected_item, selected_item->item->current, list->mode == APP_MODE);
 }
 
 void menuHandleInputMain()
