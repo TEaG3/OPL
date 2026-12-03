@@ -49,6 +49,11 @@ class NuldUiPortRegressionTests(unittest.TestCase):
         self.assertIn("nuldDrawCarousel(menu, current", self.port)
         self.assertIn("nuldDrawSelectedGameArtwork(menu, candidate", self.port)
 
+    def test_nuld_carousel_uses_opl_availability_and_alphabet_filters(self) -> None:
+        self.assertIn("nuldIsGameItemVisible(menu, candidate)", self.port)
+        self.assertIn("themeGameItemIsAvailable(menu->item->userdata, item->item.id)", self.themes)
+        self.assertIn("ps5TitleMatchesAlpha(title, gPS5AlphaIdx)", self.themes)
+
 
 if __name__ == "__main__":
     unittest.main()
