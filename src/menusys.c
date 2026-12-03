@@ -2865,7 +2865,7 @@ static void menuRenderElements(theme_element_t *elem)
 
 void menuRenderMain(void)
 {
-    item_list_t *render_item = selected_item;
+    menu_list_t *render_item = selected_item;
     item_list_t *list = NULL;
 
     /*
