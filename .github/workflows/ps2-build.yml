@@ -81,9 +81,9 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.9-arabic-nuld-ui
+          tag_name: v1.2.10-arabic-nuld-ui
           target_commitish: ${{ github.sha }}
-          name: OPL 1.2.9 - Arabic NULD UI Edition
+          name: OPL 1.2.10 - Arabic NULD UI Edition
           body: |
             الإصدار العربي النهائي من OPL بواجهة NULD/RenderMan مدمجة مع الحفاظ على مسار OPL الأصلي.
 
@@ -95,6 +95,8 @@ jobs:
             - لا حاجة إلى ملفات لغة أو خطوط خارجية.
             - دمج لوحة ألوان NULD الحقيقية (Torres / Classic / Cristal / Aurora / Liquid / Onda / Orbit / Techstep / Wireframe / Neuro / Fosforo / Papel) مع RenderMan.
             - إتاحة لوحات NULD الاثنتي عشرة من قائمة Themes المدمجة في OPL، مع ثبات نمط الخلفية بحسب السمة المختارة.
+            - مطابقة عدّاد المكتبة للألعاب الظاهرة بعد تطبيق مرشحات OPL.
+            - تصحيح تلميحات التحكم: L1/R1 للتبويبات، أعلى/أسفل للحروف، يمين/يسار للألعاب.
             - منع طبقة NULD من تغطية تبويبي التطبيقات والإعدادات، وإضافة شريط ألعاب يعتمد على بيانات OPL.
             - تشكيل الحروف العربية وربط أشكالها المنفصلة والابتدائية والوسطية والنهائية.
             - استخدام بيانات الألعاب والأغلفة وحل المصدر من OPL نفسه؛ لا يوجد launcher.c ثانٍ ولا فهرس ألعاب منفصل.
