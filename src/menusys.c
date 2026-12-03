@@ -2879,7 +2879,7 @@ void menuRenderMain(void)
      * NULD/newday visual layer: render only presentation after OPL's normal
      * theme.  Selection, catalog ownership and launch callbacks stay in OPL.
      */
-    if (gPS5Mode && gPS5ActiveTab == 0 && selected_item && selected_item->item && selected_item->item->current && list)
+    if (selected_item && selected_item->item && selected_item->item->current && list)
         nuldUiRenderAdapter(selected_item, selected_item->item->current, list->mode == APP_MODE);
 }
 
