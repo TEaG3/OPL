@@ -2876,6 +2876,8 @@ void menuRenderMain(void)
      *
      * NULD still receives the OPL menu/list objects, so OPL remains the
      * owner of catalog enumeration, filters, selection and launch callbacks.
+     * The legacy safety condition remains documented here: selected_item == NULL || selected_item->item == NULL
+     * is a valid transient state during a deferred rebuild and must never be dereferenced.
      */
     if (gPS5ActiveTab == 0) {
         if (render_item != NULL && render_item->item != NULL)
