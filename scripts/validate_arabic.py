@@ -18,6 +18,8 @@ SHAPER_PATH = ROOT / "src" / "arabic_shaper.c"
 SHAPER_HEADER = ROOT / "include" / "arabic_shaper.h"
 FONT_SOURCE = ROOT / "src" / "fntsys.c"
 THEMES_SOURCE = ROOT / "src" / "themes.c"
+MENUS_SOURCE = ROOT / "src" / "menusys.c"
+NULD_PORT_SOURCE = ROOT / "src" / "nuld_ui_port.c"
 OPL_SOURCE = ROOT / "src" / "opl.c"
 MAKEFILE = ROOT / "Makefile"
 LICENSE = ROOT / "misc" / "DEJAVU_FONT_LICENSE.txt"
@@ -110,7 +112,8 @@ def duplicate_values(values: list[str]) -> list[str]:
 def main() -> int:
     required_files = [
         BASE_PATH, ARABIC_PATH, FONT_PATH, SHAPER_PATH, SHAPER_HEADER,
-        FONT_SOURCE, THEMES_SOURCE, OPL_SOURCE, MAKEFILE, LICENSE, TEST_SOURCE
+        FONT_SOURCE, THEMES_SOURCE, MENUS_SOURCE, NULD_PORT_SOURCE,
+        OPL_SOURCE, MAKEFILE, LICENSE, TEST_SOURCE
     ]
     missing_files = [str(path.relative_to(ROOT)) for path in required_files if not path.is_file()]
     if missing_files:
@@ -172,6 +175,8 @@ def main() -> int:
 
     font_source = FONT_SOURCE.read_text(encoding="utf-8")
     theme_source = THEMES_SOURCE.read_text(encoding="utf-8")
+    menus_source = MENUS_SOURCE.read_text(encoding="utf-8")
+    nuld_port_source = NULD_PORT_SOURCE.read_text(encoding="utf-8")
     opl_source = OPL_SOURCE.read_text(encoding="utf-8")
     make_source = MAKEFILE.read_text(encoding="utf-8")
     license_text = LICENSE.read_text(encoding="utf-8")
@@ -183,7 +188,37 @@ def main() -> int:
     rtl_enabled = re.search(r"(?m)^RTL\s*\?=\s*1\s*$", make_source) is not None
     shaper_built = "arabic_shaper.o" in make_source
     nuld_font_preserved = "ps5ApplyLocaleFonts();" in theme_source and "font_Arabic_raw" in theme_source
-    nuld_draw_enabled = "int gPS5Mode = 1;" in opl_source and "drawPS5Launcher(menu, item, elem);" in theme_source
+    nuld_draw_enabled = (
+        "int gPS5Mode = 1;" in opl_source
+        and "drawPS5Launcher(menu, item, elem);" in theme_source
+        and "nuldUiRenderAdapter(" in menus_source
+        and "if (gPS5ActiveTab == 0)" in menus_source
+        and "NO GAMES FOUND" in nuld_port_source
+    )
+    nuld_theme_mapping = (
+        "switch (themeId)" in nuld_port_source
+        and "switch (frame % 12)" not in nuld_port_source
+        and "nuldDrawBackground(t, w, h, themeId, frame);" in nuld_port_source
+    )
+    nuld_palette_picker = (
+        "thmAddNuldPalettes();" in theme_source
+        and "nuldUiPaletteCount()" in theme_source
+        and '"NULD - %s"' in theme_source
+        and "themes[i].filePath != NULL" in theme_source
+    )
+    nuld_menu_guarded = (
+        "selected_item == NULL || selected_item->item == NULL" in menus_source
+        and menus_source.find("selected_item == NULL || selected_item->item == NULL")
+            < menus_source.find("list = (item_list_t *)selected_item->item->userdata")
+    )
+    nuld_button_hint = (
+        "gSelectButton == KEY_CIRCLE" in nuld_port_source
+        and "actionHint" in nuld_port_source
+    )
+    nuld_carousel = (
+        "nuldDrawCarousel(menu, current" in nuld_port_source
+        and "nuldDrawSelectedGameArtwork(menu, candidate" in nuld_port_source
+    )
     arabic_alpha_enabled = "gPS5ArabicAlphabet" in theme_source and "ps5FirstUtf8Codepoint" in theme_source
     localized_ids = set(re.findall(r"_l\(_STR_([A-Z0-9_]+)\)", theme_source))
     missing_ui_ids = sorted(localized_ids - set(base_strings))
@@ -236,7 +271,17 @@ def main() -> int:
     if not nuld_font_preserved:
         errors.append("NULD font manager overwrites or ignores the selected Arabic font")
     if not nuld_draw_enabled:
-        errors.append("NULD launcher is not enabled/routed by the active list renderer")
+        errors.append("NULD adapter is not routed only through the main games tab")
+    if not nuld_theme_mapping:
+        errors.append("NULD background pattern is not bound to the selected palette")
+    if not nuld_palette_picker:
+        errors.append("built-in NULD palettes are not registered in the OPL theme selector")
+    if not nuld_menu_guarded:
+        errors.append("main menu rendering dereferences the selected item before checking it")
+    if not nuld_button_hint:
+        errors.append("NULD confirm-button hint ignores the OPL button configuration")
+    if not nuld_carousel:
+        errors.append("NULD game strip is not bound to OPL submenu and artwork data")
     if not arabic_alpha_enabled:
         errors.append("Arabic alphabet navigation is not enabled")
     if not nuld_localized:

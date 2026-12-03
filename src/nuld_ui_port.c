@@ -5,8 +5,10 @@
 #include "include/fntsys.h"
 #include "include/lang.h"
 #include "include/gui.h"
+#include "include/pad.h"
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 /*
  * NULD presentation port for the native OPL renderer.
@@ -55,6 +57,19 @@ static const nuld_theme_t nuldThemes[] = {
 
 #define NULD_THEME_COUNT ((int)(sizeof(nuldThemes) / sizeof(nuldThemes[0])))
 
+int nuldUiPaletteCount(void)
+{
+    return NULD_THEME_COUNT;
+}
+
+const char *nuldUiPaletteName(int index)
+{
+    if (index < 0 || index >= NULD_THEME_COUNT)
+        return NULL;
+
+    return nuldThemes[index].name;
+}
+
 static unsigned nuldRgbToGs(unsigned rgb, unsigned alpha)
 {
     return GS_SETREG_RGBA((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, alpha);
@@ -65,6 +80,10 @@ static int nuldThemeIndex(void)
     const char *key = thmGetValue();
     int i;
 
+    /* OPL exposes these entries as "NULD - <name>" in its normal theme list. */
+    if (key != NULL && strncasecmp(key, "NULD - ", 7) == 0)
+        key += 7;
+
     if (key != NULL) {
         for (i = 0; i < NULD_THEME_COUNT; i++) {
             if (strcasecmp(key, nuldThemes[i].key) == 0)
@@ -72,8 +91,7 @@ static int nuldThemeIndex(void)
         }
     }
 
-    /* NULD's current visual default. An ordinary OPL theme name does not
-       disable the NULD layer; it simply falls back to the NULD default. */
+    /* Non-NULD OPL themes use the stable Torres palette as the NULD fallback. */
     return 0;
 }
 
@@ -123,73 +141,86 @@ static int nuldTag(int font, int x, int y, const char *text, unsigned borderRgb,
     return x + tw + 7;
 }
 
-static void nuldDrawBackground(const nuld_theme_t *t, int w, int h, int frame)
+static void nuldDrawBackground(const nuld_theme_t *t, int w, int h, int themeId, int frame)
 {
     int y, x;
 
     rmDrawRect(0, 0, w, h, nuldRgbToGs(t->bg, 0xFF));
 
-    switch (frame % 12) {
-    case 0:
-    case 1:
-        /* Torres: stepped horizontal bands and a restrained grid. */
+    /* The chosen palette owns the visual pattern; frame only animates it. */
+    switch (themeId) {
+    case 0: /* Torres: structured bands and restrained grid. */
         for (y = 0; y < h; y += 32)
             rmDrawRect(0, y, w, 1, nuldRgbToGs(t->edge, 0x35));
         for (x = 0; x < w; x += 64)
             rmDrawRect(x, 0, 1, h, nuldRgbToGs(t->accent, 0x18));
         break;
-    case 2:
-    case 3:
-        /* Cristal/Aurora: layered glass bands. */
+    case 1: /* Classic: quiet horizontal separators. */
+        for (y = 72; y < h - 48; y += 64)
+            rmDrawLine(24, y, w - 24, y, nuldRgbToGs(t->edge, 0x38));
+        break;
+    case 2: /* Cristal: layered glass panels. */
         for (y = 0; y < h; y += 54)
             rmDrawRect(0, y, w, 26, nuldRgbToGs(t->panel, 0x28));
         for (x = 0; x < w; x += 96)
             rmDrawRect(x, 0, 2, h, nuldRgbToGs(t->accent, 0x16));
         break;
-    case 4:
-    case 5:
-        /* Liquid/Onda: animated wave lines. */
+    case 3: /* Aurora: moving vertical light bands. */
+        for (x = -80; x < w + 80; x += 96) {
+            int shift = (frame / 3 + x) % 96;
+            rmDrawRect(x + shift, 0, 20, h, nuldRgbToGs(t->accent, 0x12));
+        }
+        for (y = 0; y < h; y += 72)
+            rmDrawRect(0, y, w, 1, nuldRgbToGs(t->edge, 0x22));
+        break;
+    case 4: /* Liquid: animated horizontal wave guides. */
         for (y = 150; y < h - 30; y += 28) {
             int shift = (frame * (y / 28 + 1)) % 36;
             rmDrawLine(-36 + shift, y, w + shift, y, nuldRgbToGs(t->accent, 0x35));
         }
         break;
-    case 6:
-    case 7:
-        /* Orbit: concentric guide lines. */
+    case 5: /* Onda: offset wave bands. */
+        for (y = 130; y < h - 28; y += 36) {
+            int shift = (frame / 2 + y * 3) % 52;
+            rmDrawLine(shift - 52, y, w + shift, y + 8, nuldRgbToGs(t->edge, 0x32));
+        }
+        break;
+    case 6: /* Orbit: concentric guide arcs. */
         for (y = 90; y < 420; y += 46)
             rmDrawLine(w / 2 - y, 300 + y / 3, w / 2 + y, 300 + y / 3,
                 nuldRgbToGs(t->edge, 0x30));
         break;
-    case 8:
-        /* Techstep: hard grid. */
+    case 7: /* Techstep: hard-edged grid. */
         for (x = 0; x < w; x += 32)
             rmDrawRect(x, 0, 1, h, nuldRgbToGs(t->edge, 0x35));
         for (y = 0; y < h; y += 32)
             rmDrawRect(0, y, w, 1, nuldRgbToGs(t->edge, 0x35));
         break;
-    case 9:
-        /* Wireframe: perspective fan. */
+    case 8: /* Wireframe: perspective fan. */
         for (x = 0; x < w; x += 48)
             rmDrawLine(w / 2, h - 90, x, 160, nuldRgbToGs(t->accent, 0x42));
         for (y = 180; y < h; y += 30)
             rmDrawLine(0, y, w, y + (y - 180) / 8, nuldRgbToGs(t->accent, 0x28));
         break;
-    case 10:
-        /* Neuro/Fosforo: bars/scanline character. */
+    case 9: /* Neuro: scan lines and signal bars. */
         for (y = 0; y < h; y += 4)
             rmDrawRect(0, y, w, 1, nuldRgbToGs(t->accent, 0x12));
         for (x = 28; x < w - 28; x += 42)
             rmDrawRect(x, 150, 2, 250, nuldRgbToGs(t->accent, 0x20));
         break;
+    case 10: /* Fosforo: monochrome pulse grid. */
+        for (y = 0; y < h; y += 24)
+            rmDrawRect(0, y, w, 1, nuldRgbToGs(t->accent, (frame / 8) % 2 ? 0x2A : 0x18));
+        for (x = 32; x < w; x += 64)
+            rmDrawRect(x, 0, 1, h, nuldRgbToGs(t->edge, 0x18));
+        break;
+    case 11: /* Papel: quiet paper rules. */
     default:
-        /* Papel: quiet paper rules. */
         for (y = 86; y < h - 70; y += 54)
             rmDrawLine(34, y, w - 34, y, nuldRgbToGs(t->edge, 0x45));
         break;
     }
 }
-
 static void nuldDrawChrome(const nuld_theme_t *t, int x, int y, int w, int h, int focused)
 {
     unsigned edge = nuldRgbToGs(t->edge, focused ? 0xD0 : 0x70);
@@ -198,6 +229,58 @@ static void nuldDrawChrome(const nuld_theme_t *t, int x, int y, int w, int h, in
     rmDrawRoundedRectWide(x - 4, y - 4, w + 8, h + 8, 10, edge);
     if (focused)
         rmDrawRoundedRectWide(x - 2, y - 2, w + 4, h + 4, 8, accent);
+}
+
+static submenu_list_t *nuldFindVisibleNeighbor(menu_list_t *menu,
+                                                        submenu_list_t *from,
+                                                        int direction)
+{
+    submenu_list_t *candidate = from != NULL
+        ? (direction < 0 ? from->prev : from->next)
+        : NULL;
+
+    while (candidate != NULL && !nuldIsGameItemVisible(menu, candidate))
+        candidate = direction < 0 ? candidate->prev : candidate->next;
+
+    return candidate;
+}
+
+/* Render a small OPL-backed game strip in NULD's main library view. */
+static void nuldDrawCarousel(menu_list_t *menu, submenu_list_t *current,
+                             const nuld_theme_t *t, int bodyFont, int screenW, int top)
+{
+    int offset;
+    int step = screenW / 6;
+
+    for (offset = -2; offset <= 2; offset++) {
+        submenu_list_t *candidate = current;
+        int walk;
+        int distance = offset < 0 ? -offset : offset;
+        int cardW = offset == 0 ? 76 : 58;
+        int cardH = offset == 0 ? 104 : 84;
+        int x;
+        int y;
+        const char *label;
+
+        for (walk = 0; walk < distance && candidate != NULL; walk++)
+            candidate = nuldFindVisibleNeighbor(menu, candidate, offset < 0 ? -1 : 1);
+
+        if (candidate == NULL || !nuldIsGameItemVisible(menu, candidate))
+            continue;
+
+        x = screenW / 2 + offset * step - cardW / 2;
+        y = top + distance * 10;
+
+        nuldDrawSelectedGameArtwork(menu, candidate, x, y, cardW, cardH);
+        nuldDrawChrome(t, x, y, cardW, cardH, offset == 0);
+
+        label = submenuItemGetText(&candidate->item);
+        if (label == NULL)
+            label = "";
+        nuldTextBox(bodyFont, x - 12, y + cardH + 4,
+            ALIGN_CENTER | ALIGN_VCENTER, cardW + 24, 20, label,
+            nuldRgbToGs(offset == 0 ? t->text : t->text2, offset == 0 ? 0xE0 : 0xA0));
+    }
 }
 
 void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode)
@@ -220,10 +303,15 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     const char *lang;
     const nuld_theme_t *t;
 
-    if (menu == NULL || menu->item == NULL || current == NULL)
+    if (menu == NULL || menu->item == NULL)
         return;
 
-    if (oplResolveGameItem(current->item.id, (item_list_t *)menu->item->userdata, &support, &sourceId) && support != NULL) {
+    lang = lngGetValue();
+    isArabic = (lang != NULL && strcmp(lang, "Arabic") == 0);
+
+    if (current != NULL &&
+        oplResolveGameItem(current->item.id, (item_list_t *)menu->item->userdata, &support, &sourceId) &&
+        support != NULL) {
         if (support->itemGetName != NULL)
             title = support->itemGetName(support, sourceId);
         if (support->itemGetStartup != NULL)
@@ -232,7 +320,8 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     }
 
     if (title == NULL || title[0] == '\0')
-        title = submenuItemGetText(&current->item);
+        title = current != NULL ? submenuItemGetText(&current->item) :
+            (isArabic ? "لا توجد ألعاب" : "NO GAMES FOUND");
     if (sourceLabel == NULL || sourceLabel[0] == '\0')
         sourceLabel = appMode ? "APP" : "OPL";
 
@@ -245,10 +334,8 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     if (bodyFont < 0)
         bodyFont = FNT_DEFAULT;
 
-    lang = lngGetValue();
-    isArabic = (lang != NULL && strcmp(lang, "Arabic") == 0);
     position = nuldListPosition(menu, current, &total);
-    if (position <= 0 && total > 0)
+    if (current != NULL && position <= 0 && total > 0)
         position = 1;
 
     themeId = nuldThemeIndex();
@@ -257,7 +344,7 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
 
     /* This is the actual NULD presentation pass. It paints over the legacy
        theme so the old OPL layout cannot leak through underneath it. */
-    nuldDrawBackground(t, w, h, frame);
+    nuldDrawBackground(t, w, h, themeId, frame);
 
     /* Header / identity. */
     nuldText(titleFont, pad + 8, 18, ALIGN_LEFT | ALIGN_VCENTER,
@@ -268,15 +355,16 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
 
     coverX = pad + 18;
     coverY = headerY + 28;
-    if (!appMode) {
+    if (!appMode && current != NULL) {
         nuldDrawSelectedGameArtwork(menu, current, coverX, coverY, 92, 126);
         nuldDrawChrome(t, coverX, coverY, 92, 126, 1);
     } else {
+        const char *placeholder = appMode ? "APP" : "PS2";
         rmDrawRoundedRectWide(coverX, coverY, 92, 126, 8,
             nuldRgbToGs(t->panel, 0xC0));
         nuldDrawChrome(t, coverX, coverY, 92, 126, 1);
         nuldText(titleFont, coverX + 46, coverY + 63,
-            ALIGN_CENTER | ALIGN_VCENTER, "APP", nuldRgbToGs(t->text, 0xD0));
+            ALIGN_CENTER | ALIGN_VCENTER, placeholder, nuldRgbToGs(t->text, 0xD0));
     }
 
     {
@@ -315,9 +403,21 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
             nuldRgbToGs(t->label, 0xD0));
     }
 
+    /* OPL submenu entries remain the source of truth for the visible game strip. */
+    if (!appMode && current != NULL) {
+        nuldText(bodyFont, pad + 18, 218, ALIGN_LEFT | ALIGN_VCENTER,
+            isArabic ? "مكتبة الألعاب" : "GAME LIBRARY",
+            nuldRgbToGs(t->label, 0xD0));
+        nuldDrawCarousel(menu, current, t, bodyFont, w, 214);
+    } else if (!appMode) {
+        nuldText(bodyFont, w / 2, 268, ALIGN_CENTER | ALIGN_VCENTER,
+            isArabic ? "لا توجد ألعاب في القائمة" : "NO GAMES FOUND",
+            nuldRgbToGs(t->text2, 0xD0));
+    }
+
     /* NULD-style centered library indicator. */
     {
-        const char *view = isArabic ? t->name : t->name;
+        const char *view = t->name;
         int vw = rmUnScaleX(fntCalcDimensions(bodyFont, view)) + 42;
         int vx = (w - vw) / 2;
         int vy = h - 92;
@@ -335,22 +435,28 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     rmDrawRoundedRectWide(pad, footerY, w - (pad * 2), 34, 10,
         nuldRgbToGs(t->panel, 0xE0));
 
-    if (isArabic) {
-        nuldText(bodyFont, pad + 14, footerY + 8, ALIGN_LEFT,
-            "L1 / R1  الفلاتر", nuldRgbToGs(t->text2, 0xD0));
-        nuldText(bodyFont, w / 2, footerY + 8, ALIGN_CENTER,
-            "◀ / ▶  التنقّل", nuldRgbToGs(t->text2, 0xD0));
+    {
+        extern int gSelectButton;
+        const char *playGlyph = gSelectButton == KEY_CIRCLE ? "○" : "✕";
+        const char *playWord = gSelectButton == KEY_CIRCLE ? "CIRCLE" : "CROSS";
+        char actionHint[128];
+
+        if (isArabic) {
+            snprintf(actionHint, sizeof(actionHint), "%s تشغيل   □ تحديث   △ خيارات", playGlyph);
+            nuldText(bodyFont, pad + 14, footerY + 8, ALIGN_LEFT,
+                "L1 / R1  الفلاتر", nuldRgbToGs(t->text2, 0xD0));
+            nuldText(bodyFont, w / 2, footerY + 8, ALIGN_CENTER,
+                "◀ / ▶  التنقّل", nuldRgbToGs(t->text2, 0xD0));
+        } else {
+            snprintf(actionHint, sizeof(actionHint), "%s PLAY   SQUARE REFRESH   TRIANGLE OPTIONS", playWord);
+            nuldText(bodyFont, pad + 14, footerY + 8, ALIGN_LEFT,
+                "L1 / R1  FILTERS", nuldRgbToGs(t->text2, 0xD0));
+            nuldText(bodyFont, w / 2, footerY + 8, ALIGN_CENTER,
+                "LEFT / RIGHT  NAVIGATE", nuldRgbToGs(t->text2, 0xD0));
+        }
+
         nuldText(bodyFont, w - pad - 14, footerY + 8, ALIGN_RIGHT,
-            "✕ تشغيل   □ تحديث   △ خيارات",
-            nuldRgbToGs(t->text, 0xE0));
-    } else {
-        nuldText(bodyFont, pad + 14, footerY + 8, ALIGN_LEFT,
-            "L1 / R1  FILTERS", nuldRgbToGs(t->text2, 0xD0));
-        nuldText(bodyFont, w / 2, footerY + 8, ALIGN_CENTER,
-            "LEFT / RIGHT  NAVIGATE", nuldRgbToGs(t->text2, 0xD0));
-        nuldText(bodyFont, w - pad - 14, footerY + 8, ALIGN_RIGHT,
-            "CROSS PLAY   SQUARE REFRESH   TRIANGLE OPTIONS",
-            nuldRgbToGs(t->text, 0xE0));
+            actionHint, nuldRgbToGs(t->text, 0xE0));
     }
 
     if (isArabic)

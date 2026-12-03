@@ -32,7 +32,7 @@ jobs:
             --volume "$GITHUB_WORKSPACE:/src" \
             --workdir /src \
             ps2dev/ps2dev:latest \
-            sh -c 'apk add --no-cache build-base git bash python3 py3-yaml && git config --global --add safe.directory /src && python3 scripts/validate_arabic.py && python3 -m unittest scripts/test_arabic_locale.py && python3 check_arabic_translation.py && make RTL=1'
+            sh -c 'apk add --no-cache build-base git bash python3 py3-yaml && git config --global --add safe.directory /src && python3 scripts/validate_arabic.py && python3 -m unittest scripts/test_arabic_locale.py scripts/test_nuld_ui_port.py && python3 check_arabic_translation.py && make RTL=1'
 
       - name: Verify embedded Arabic assets and build outputs
         run: |
@@ -42,6 +42,7 @@ jobs:
           test -s asm/font_Arabic.c
           test -s INSTALL_ARABIC.txt
           test -s tests/test_arabic_shaper.c
+          test -s scripts/test_nuld_ui_port.py
           test -s misc/DEJAVU_FONT_LICENSE.txt
 
       - name: Upload build artifacts
@@ -80,9 +81,9 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.8-arabic-nuld-ui
+          tag_name: v1.2.9-arabic-nuld-ui
           target_commitish: ${{ github.sha }}
-          name: OPL 1.2.8 - Arabic NULD UI Edition
+          name: OPL 1.2.9 - Arabic NULD UI Edition
           body: |
             الإصدار العربي النهائي من OPL بواجهة NULD/RenderMan مدمجة مع الحفاظ على مسار OPL الأصلي.
 
@@ -93,6 +94,8 @@ jobs:
             - اختيار العربية تلقائياً عند عدم وجود لغة محفوظة.
             - لا حاجة إلى ملفات لغة أو خطوط خارجية.
             - دمج لوحة ألوان NULD الحقيقية (Torres / Classic / Cristal / Aurora / Liquid / Onda / Orbit / Techstep / Wireframe / Neuro / Fosforo / Papel) مع RenderMan.
+            - إتاحة لوحات NULD الاثنتي عشرة من قائمة Themes المدمجة في OPL، مع ثبات نمط الخلفية بحسب السمة المختارة.
+            - منع طبقة NULD من تغطية تبويبي التطبيقات والإعدادات، وإضافة شريط ألعاب يعتمد على بيانات OPL.
             - تشكيل الحروف العربية وربط أشكالها المنفصلة والابتدائية والوسطية والنهائية.
             - استخدام بيانات الألعاب والأغلفة وحل المصدر من OPL نفسه؛ لا يوجد launcher.c ثانٍ ولا فهرس ألعاب منفصل.
             - التغييرات محصورة في طبقة العرض والتعريب؛ قراءة USB/HDD/SMB والاختيار والتشغيل تبقى مملوكة لـOPL.

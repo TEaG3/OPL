@@ -6,4 +6,8 @@
 
 void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode);
 
+/* Built-in NULD palettes exposed through OPL's existing theme selector. */
+int nuldUiPaletteCount(void);
+const char *nuldUiPaletteName(int index);
+
 #endif

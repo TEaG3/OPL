@@ -2865,7 +2865,15 @@ static void menuRenderElements(theme_element_t *elem)
 
 void menuRenderMain(void)
 {
-    item_list_t *list = selected_item->item->userdata;
+    item_list_t *list;
+
+    /* A deferred menu rebuild may briefly leave no selected menu. */
+    if (selected_item == NULL || selected_item->item == NULL)
+        return;
+
+    list = (item_list_t *)selected_item->item->userdata;
+    if (list == NULL)
+        return;
 
     if (list->mode == APP_MODE) {
         menuRenderElements(gTheme->appsMainElems.first);
@@ -2876,10 +2884,11 @@ void menuRenderMain(void)
     }
 
     /*
-     * NULD/newday visual layer: render only presentation after OPL's normal
-     * theme.  Selection, catalog ownership and launch callbacks stay in OPL.
+     * NULD owns the main games presentation only. The native PS5 apps and
+     * settings tabs must remain visible and are rendered by OPL itself.
+     * Selection, catalog ownership and launch callbacks stay in OPL.
      */
-    if (selected_item && selected_item->item && selected_item->item->current && list)
+    if (gPS5ActiveTab == 0)
         nuldUiRenderAdapter(selected_item, selected_item->item->current, list->mode == APP_MODE);
 }
 
