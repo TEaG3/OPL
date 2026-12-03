@@ -2959,6 +2959,19 @@ static int ps5TitleMatchesAlpha(const char *title, int alphaIdx)
     }
 }
 
+/* Share OPL's availability and alphabet-filter policy with the NULD renderer. */
+int nuldIsGameItemVisible(struct menu_list *menu, struct submenu_list *item)
+{
+    const char *title;
+
+    if (menu == NULL || menu->item == NULL || item == NULL)
+        return 0;
+
+    title = submenuItemGetText(&item->item);
+    return themeGameItemIsAvailable(menu->item->userdata, item->item.id) &&
+           ps5TitleMatchesAlpha(title, gPS5AlphaIdx);
+}
+
 void ps5JumpToAlphabetGame(int targetIdx)
 {
     extern menu_list_t *menuGetSelectedItem(void);
