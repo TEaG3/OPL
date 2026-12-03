@@ -192,7 +192,8 @@ def main() -> int:
         "int gPS5Mode = 1;" in opl_source
         and "drawPS5Launcher(menu, item, elem);" in theme_source
         and "nuldUiRenderAdapter(" in menus_source
-        and "if (gPS5ActiveTab == 0 && selected_item->item->current != NULL)" in menus_source
+        and "if (gPS5ActiveTab == 0)" in menus_source
+        and "NO GAMES FOUND" in nuld_port_source
     )
     nuld_theme_mapping = (
         "switch (themeId)" in nuld_port_source
