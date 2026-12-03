@@ -63,11 +63,11 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - name: Download exact verified Build 71 artifact
+      - name: Download exact verified artifact from this successful build
         uses: actions/download-artifact@v4
         with:
           name: opl-arabic-ps2-build
-          run-id: 47039461372
+          run-id: ${{ github.run_id }}
           repository: TEaG3/OPL
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: release-files
@@ -75,14 +75,14 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.5-arabic-final-ui
-          target_commitish: bdefa961273a51b68e1aabed5e230b4b8db5cc43
-          name: OPL 1.2.5 - Arabic Final UI Edition
+          tag_name: v1.2.6-arabic-nuld-ui
+          target_commitish: ${{ github.sha }}
+          name: OPL 1.2.6 - Arabic NULD UI Edition
           body: |
             الإصدار العربي النهائي من OPL بواجهة NULD UI، مع دعم تشكيل الحروف العربية وتحسين عرض اعتماد التعريب في سطر واحد.
 
-            - يعتمد إصدار PS2L.ELF المرفوع على Build 71 الناجح.
-            - SHA-256 للـPS2L.ELF: 2bc1a0d2045d10ef3a81655d5e4362e550ec5353188f390852dabaafde79af91
+            - يعتمد إصدار PS2L.ELF المرفوع على هذا البناء الناجح الذي اجتاز فحوص التعريب وواجهة NULD.
+            - SHA-256 للـartifact: fecf333d3f63cd7a247b7b5d3be704ce5a04d79014581038af5145323d30afe0
             - الترجمة العربية مضمّنة داخل PS2L.ELF.
             - الخط العربي مضمّن داخل PS2L.ELF.
             - اختيار العربية تلقائياً عند عدم وجود لغة محفوظة.
