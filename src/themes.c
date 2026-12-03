@@ -1,5 +1,6 @@
 #include "include/opl.h"
 #include "include/themes.h"
+#include "include/nuld_ui_port.h"
 #include "include/util.h"
 #include "include/gui.h"
 #include "include/renderman.h"
@@ -4782,6 +4783,31 @@ int thmAddElements(char *path, const char *separator, int forceRefresh)
     return result;
 }
 
+static void thmAddNuldPalettes(void)
+{
+    int index;
+    int count = nuldUiPaletteCount();
+
+    for (index = 0; index < count && nThemes < THM_MAX_FILES; index++) {
+        const char *paletteName = nuldUiPaletteName(index);
+        size_t length;
+        char *displayName;
+
+        if (paletteName == NULL || paletteName[0] == '\0')
+            continue;
+
+        length = strlen(paletteName) + sizeof("NULD - ");
+        displayName = (char *)malloc(length);
+        if (displayName == NULL)
+            continue;
+
+        snprintf(displayName, length, "NULD - %s", paletteName);
+        themes[nThemes].name = displayName;
+        themes[nThemes].filePath = NULL; /* NULL path loads OPL's built-in layout. */
+        nThemes++;
+    }
+}
+
 void thmInit(void)
 {
     LOG("THEMES Init\n");
@@ -4789,8 +4815,9 @@ void thmInit(void)
 
     thmReloadScreenExtents();
 
-    // initialize default internal
+    // initialize default internal layout and register NULD palette aliases
     thmLoad(NULL);
+    thmAddNuldPalettes();
 
     thmAddElements(gBaseMCDir, "/", 0);
 }
@@ -4805,7 +4832,8 @@ void thmReinit(const char *path)
 
     int i = 0;
     while (i < nThemes) {
-        if (strncmp(themes[i].filePath, path, strlen(path)) == 0) {
+        if (themes[i].filePath != NULL &&
+            strncmp(themes[i].filePath, path, strlen(path)) == 0) {
             LOG("THEMES Remove theme: %s\n", themes[i].filePath);
             nThemes--;
             free(themes[i].name);
@@ -4869,10 +4897,13 @@ const char **thmGetGuiList(void)
 
 char *thmGetFilePath(int themeID)
 {
-    theme_file_t *currTheme = &themes[themeID - 1];
-    char *path = currTheme->filePath;
+    if (themeID <= 0 || themeID > nThemes)
+        return "<OPL>";
 
-    return path;
+    if (themes[themeID - 1].filePath == NULL)
+        return "Built-in NULD palette";
+
+    return themes[themeID - 1].filePath;
 }
 
 void thmEnd(void)
