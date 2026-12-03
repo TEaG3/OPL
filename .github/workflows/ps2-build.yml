@@ -58,37 +58,38 @@ jobs:
     name: Publish final embedded Arabic release
     permissions:
       contents: write
+      actions: read
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release-arabic-embedded]')
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - name: Download verified build artifact
+      - name: Download exact verified Build 71 artifact
         uses: actions/download-artifact@v4
         with:
           name: opl-arabic-ps2-build
+          run-id: 47039461372
+          repository: TEaG3/OPL
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: release-files
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.2.5-arabic-final-ui
-          target_commitish: ${{ github.sha }}
+          target_commitish: bdefa961273a51b68e1aabed5e230b4b8db5cc43
           name: OPL 1.2.5 - Arabic Final UI Edition
           body: |
             الإصدار العربي النهائي من OPL بواجهة NULD UI، مع دعم تشكيل الحروف العربية وتحسين عرض اعتماد التعريب في سطر واحد.
 
+            - يعتمد إصدار PS2L.ELF المرفوع على Build 71 الناجح.
+            - SHA-256 للـPS2L.ELF: 2bc1a0d2045d10ef3a81655d5e4362e550ec5353188f390852dabaafde79af91
             - الترجمة العربية مضمّنة داخل PS2L.ELF.
             - الخط العربي مضمّن داخل PS2L.ELF.
             - اختيار العربية تلقائياً عند عدم وجود لغة محفوظة.
             - لا حاجة إلى ملفات لغة أو خطوط خارجية.
             - تحسين شريط الألعاب وعرض الأغلفة العمودية في الواجهة.
             - تشكيل الحروف العربية وربط أشكالها المنفصلة والابتدائية والوسطية والنهائية.
-            - تضمين خط DejaVu يدعم المحارف العربية وأشكال التشكيل والنصوص اللاتينية.
             - تعريب عناوين وأزرار وإعدادات واجهة NULD الجديدة.
-            - عرض فهرس ألعاب عربي ومطابقة عناوين الألعاب العربية بالحروف.
-            - حماية الخط العربي من الاستبدال بخط Roboto.
-            - اختيار قائمة الألعاب قبل إنهاء شاشة البداية.
-            - اعتماد المطور يظهر بسطر واحد: تعريب المطور العراقي — TEa.G3، مع ظل خفيف.
             - التغييرات محصورة في الواجهة والتعريب؛ لم تُعدّل آلية محرك OPL أو مصادر USB/HDD/SMB أو تشغيل الألعاب.
 
             المعرب: المطور العراقي TEa.G3
