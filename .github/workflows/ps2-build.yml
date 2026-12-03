@@ -71,9 +71,9 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.4-arabic-final-ui
+          tag_name: v1.2.5-arabic-final-ui
           target_commitish: ${{ github.sha }}
-          name: OPL 1.2.4 - Arabic Final UI Edition
+          name: OPL 1.2.5 - Arabic Final UI Edition
           body: |
             الإصدار العربي النهائي من OPL بواجهة NULD UI، مع دعم تشكيل الحروف العربية وتحسين عرض اعتماد التعريب في سطر واحد.
 
