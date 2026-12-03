@@ -75,22 +75,22 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.7-arabic-nuld-ui
+          tag_name: v1.2.8-arabic-nuld-ui
           target_commitish: ${{ github.sha }}
-          name: OPL 1.2.7 - Arabic NULD UI Edition
+          name: OPL 1.2.8 - Arabic NULD UI Edition
           body: |
-            الإصدار العربي النهائي من OPL بواجهة NULD UI، مع دعم تشكيل الحروف العربية وتحسين عرض اعتماد التعريب في سطر واحد.
+            الإصدار العربي النهائي من OPL بواجهة NULD/RenderMan مدمجة مع الحفاظ على مسار OPL الأصلي.
 
-            - يعتمد إصدار PS2L.ELF المرفوع على هذا البناء الناجح الذي اجتاز فحوص التعريب وواجهة NULD.
-            - SHA-256 للـartifact: 752357c76156f7328f46464b1bf20714c891d986e64cc09c37fba03ce74496d7
+            - يعتمد PS2L.ELF على مسار menuRenderMain الأصلي في OPL، مع طبقة NULD/RenderMan مدمجة فعلياً.
+            - SHA-256 للـPS2L.ELF: aae87482100743c60bfed0efda2a0dfb83b8f69d68f08c836f802366b88e6e55
             - الترجمة العربية مضمّنة داخل PS2L.ELF.
             - الخط العربي مضمّن داخل PS2L.ELF.
             - اختيار العربية تلقائياً عند عدم وجود لغة محفوظة.
             - لا حاجة إلى ملفات لغة أو خطوط خارجية.
-            - تحسين شريط الألعاب وعرض الأغلفة العمودية في الواجهة.
+            - دمج لوحة ألوان NULD الحقيقية (Torres / Classic / Cristal / Aurora / Liquid / Onda / Orbit / Techstep / Wireframe / Neuro / Fosforo / Papel) مع RenderMan.
             - تشكيل الحروف العربية وربط أشكالها المنفصلة والابتدائية والوسطية والنهائية.
-            - تعريب عناوين وأزرار وإعدادات واجهة NULD الجديدة.
-            - التغييرات محصورة في الواجهة والتعريب؛ لم تُعدّل آلية محرك OPL أو مصادر USB/HDD/SMB أو تشغيل الألعاب.
+            - استخدام بيانات الألعاب والأغلفة وحل المصدر من OPL نفسه؛ لا يوجد launcher.c ثانٍ ولا فهرس ألعاب منفصل.
+            - التغييرات محصورة في طبقة العرض والتعريب؛ قراءة USB/HDD/SMB والاختيار والتشغيل تبقى مملوكة لـOPL.
 
             المعرب: المطور العراقي TEa.G3
           files: |
