@@ -72,6 +72,11 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: release-files
 
+      - name: Calculate verified PS2L.ELF checksum
+        id: checksum
+        shell: bash
+        run: echo "sha=$(sha256sum release-files/PS2L.ELF | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
@@ -82,7 +87,7 @@ jobs:
             الإصدار العربي النهائي من OPL بواجهة NULD/RenderMan مدمجة مع الحفاظ على مسار OPL الأصلي.
 
             - يعتمد PS2L.ELF على مسار menuRenderMain الأصلي في OPL، مع طبقة NULD/RenderMan مدمجة فعلياً.
-            - SHA-256 للـPS2L.ELF: ${{ hashFiles('release-files/PS2L.ELF') }}
+            - SHA-256 للـPS2L.ELF: ${{ steps.checksum.outputs.sha }}
             - الترجمة العربية مضمّنة داخل PS2L.ELF.
             - الخط العربي مضمّن داخل PS2L.ELF.
             - اختيار العربية تلقائياً عند عدم وجود لغة محفوظة.
