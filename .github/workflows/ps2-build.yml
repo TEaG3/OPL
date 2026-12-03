@@ -82,7 +82,7 @@ jobs:
             الإصدار العربي النهائي من OPL بواجهة NULD/RenderMan مدمجة مع الحفاظ على مسار OPL الأصلي.
 
             - يعتمد PS2L.ELF على مسار menuRenderMain الأصلي في OPL، مع طبقة NULD/RenderMan مدمجة فعلياً.
-            - SHA-256 للـPS2L.ELF: aae87482100743c60bfed0efda2a0dfb83b8f69d68f08c836f802366b88e6e55
+            - SHA-256 للـPS2L.ELF: 5a262e68b008e9688a46420f9ddd8ffd7ee944998cdee451efbfa88c12519747
             - الترجمة العربية مضمّنة داخل PS2L.ELF.
             - الخط العربي مضمّن داخل PS2L.ELF.
             - اختيار العربية تلقائياً عند عدم وجود لغة محفوظة.
