@@ -22,11 +22,11 @@ class NuldUiPortRegressionTests(unittest.TestCase):
         dereference = block.index("list = (item_list_t *)selected_item->item->userdata")
         self.assertLess(guard, dereference)
 
-    def test_nuld_layer_does_not_cover_apps_or_settings_tabs(self) -> None:
-        self.assertIn(
-            "if (gPS5ActiveTab == 0 && selected_item->item->current != NULL)",
-            self.menus,
-        )
+    def test_nuld_layer_owns_empty_games_state(self) -> None:
+        self.assertIn("if (gPS5ActiveTab == 0)", self.menus)
+        self.assertIn("NO GAMES FOUND", self.port)
+        self.assertIn("current != NULL &&", self.port)
+
 
     def test_background_pattern_is_selected_by_palette_not_frame_number(self) -> None:
         self.assertIn("switch (themeId)", self.port)
