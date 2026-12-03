@@ -107,7 +107,8 @@ static void nuldTextBox(int font, int x, int y, int align, int width, int height
         fntRenderString(font, x, y, align, width, height, text, color);
 }
 
-static int nuldListPosition(menu_list_t *menu, submenu_list_t *current, int *total)
+static int nuldListPosition(menu_list_t *menu, submenu_list_t *current,
+                            int *total, int applyGameFilters)
 {
     submenu_list_t *it;
     int pos = 0, count = 0;
@@ -116,6 +117,10 @@ static int nuldListPosition(menu_list_t *menu, submenu_list_t *current, int *tot
         return 0;
 
     for (it = menu->item->submenu; it; it = it->next) {
+        /* Match the exact set of games that OPL allows the carousel to show. */
+        if (applyGameFilters && !nuldIsGameItemVisible(menu, it))
+            continue;
+
         count++;
         if (it == current)
             pos = count;
@@ -334,9 +339,8 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     if (bodyFont < 0)
         bodyFont = FNT_DEFAULT;
 
-    position = nuldListPosition(menu, current, &total);
-    if (current != NULL && position <= 0 && total > 0)
-        position = 1;
+    /* APP lists keep their own count; the game library follows OPL filters. */
+    position = nuldListPosition(menu, current, &total, !appMode);
 
     themeId = nuldThemeIndex();
     t = &nuldThemes[themeId];
@@ -444,15 +448,15 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
         if (isArabic) {
             snprintf(actionHint, sizeof(actionHint), "%s تشغيل   □ تحديث   △ خيارات", playGlyph);
             nuldText(bodyFont, pad + 14, footerY + 8, ALIGN_LEFT,
-                "L1 / R1  الفلاتر", nuldRgbToGs(t->text2, 0xD0));
+                "L1 / R1  التبويبات · ↑ / ↓ الحروف", nuldRgbToGs(t->text2, 0xD0));
             nuldText(bodyFont, w / 2, footerY + 8, ALIGN_CENTER,
-                "◀ / ▶  التنقّل", nuldRgbToGs(t->text2, 0xD0));
+                "◀ / ▶  الألعاب", nuldRgbToGs(t->text2, 0xD0));
         } else {
             snprintf(actionHint, sizeof(actionHint), "%s PLAY   SQUARE REFRESH   TRIANGLE OPTIONS", playWord);
             nuldText(bodyFont, pad + 14, footerY + 8, ALIGN_LEFT,
-                "L1 / R1  FILTERS", nuldRgbToGs(t->text2, 0xD0));
+                "L1 / R1 TABS · UP / DOWN A-Z", nuldRgbToGs(t->text2, 0xD0));
             nuldText(bodyFont, w / 2, footerY + 8, ALIGN_CENTER,
-                "LEFT / RIGHT  NAVIGATE", nuldRgbToGs(t->text2, 0xD0));
+                "LEFT / RIGHT GAMES", nuldRgbToGs(t->text2, 0xD0));
         }
 
         nuldText(bodyFont, w - pad - 14, footerY + 8, ALIGN_RIGHT,
