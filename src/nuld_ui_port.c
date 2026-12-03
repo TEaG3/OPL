@@ -35,7 +35,6 @@ static int nuldListPosition(menu_list_t *menu, submenu_list_t *current, int *tot
     int pos = 0, count = 0;
     if (!menu || !menu->item) return 0;
     for (it = menu->item->submenu; it; it = it->next) {
-        if (!it->item.visible) continue;
         count++;
         if (it == current) pos = count;
     }
