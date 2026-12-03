@@ -2888,7 +2888,7 @@ void menuRenderMain(void)
      * settings tabs must remain visible and are rendered by OPL itself.
      * Selection, catalog ownership and launch callbacks stay in OPL.
      */
-    if (gPS5ActiveTab == 0 && selected_item->item->current != NULL)
+    if (gPS5ActiveTab == 0)
         nuldUiRenderAdapter(selected_item, selected_item->item->current, list->mode == APP_MODE);
 }
 
