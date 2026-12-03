@@ -8,6 +8,7 @@
 #include "include/pad.h"
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 /*
  * NULD presentation port for the native OPL renderer.
@@ -402,7 +403,7 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
         nuldText(bodyFont, pad + 18, 218, ALIGN_LEFT | ALIGN_VCENTER,
             isArabic ? "مكتبة الألعاب" : "GAME LIBRARY",
             nuldRgbToGs(t->label, 0xD0));
-        nuldDrawCarousel(menu, current, t, bodyFont, w, 236);
+        nuldDrawCarousel(menu, current, t, bodyFont, w, 214);
     }
 
     /* NULD-style centered library indicator. */
