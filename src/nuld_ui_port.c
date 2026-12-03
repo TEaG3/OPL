@@ -9,13 +9,73 @@
 #include <string.h>
 
 /*
- * NULD/newday presentation adapter.
+ * NULD presentation port for the native OPL renderer.
  *
- * The game list, selection, source resolution and launch callbacks remain OPL
- * owned.  The game carousel itself is the OPL carousel in themes.c: its
- * existing filter, artwork cache and eased selection position are preserved.
- * This adapter adds the NULD selected-cover plate, source chip and footer.
+ * This is deliberately NOT a second launcher and does not scan devices.
+ * menuRenderMain() remains the entry point; OPL owns the catalog, current
+ * item, artwork cache, input, source resolution and launch callbacks.
+ *
+ * The palette and theme vocabulary below are taken from NULD's theme system
+ * (theme.h/themes.c) and adapted to RenderMan primitives. The original NULD
+ * launcher graphics backend is not linked: its standalone launcher.c/gfx
+ * engine would create a second catalog and a second launch path.
  */
+
+typedef struct {
+    const char *key;
+    const char *name;
+    unsigned bg, panel, row, edge, dim, text, text2, label, accent, steel, inv;
+    unsigned flags;
+} nuld_theme_t;
+
+enum {
+    NTF_CHROME = 1,
+    NTF_GHOST = 2,
+    NTF_FLAT = 4,
+    NTF_ACCENT = 8,
+    NTF_MONO = 16,
+    NTF_MARK = 32,
+    NTF_PIANO = 64
+};
+
+static const nuld_theme_t nuldThemes[] = {
+    {"torres",     "Torres",     0x01030F, 0x050C2E, 0x16296B, 0x4962A5, 0x3A4A80, 0xE8EEFF, 0xC3D0F5, 0xA6B8EA, 0x8FD8FF, 0x13235A, 0x031236, NTF_PIANO},
+    {"classic",    "Classic",    0x05070B, 0x0C0E12, 0x161A21, 0x2A303A, 0x4A515C, 0xF4F4F0, 0xA9B0BA, 0x8E969F, 0xB9E640, 0x2A3038, 0x05070B, NTF_MARK},
+    {"cristal",    "Cristal",    0x0B0A14, 0x15122A, 0x2E2A48, 0x6A6880, 0x4A4860, 0xFFFFFF, 0xEFECF6, 0xDAD5E8, 0xFFB454, 0x26233A, 0x15101F, NTF_ACCENT},
+    {"aurora",     "Aurora",     0x03050F, 0x080C1A, 0x18233F, 0x3A4058, 0x39405C, 0xEEF2FF, 0xCBD2EC, 0xAEB7D6, 0x7CF5D6, 0x121A30, 0x070A14, NTF_PIANO},
+    {"liquid",     "Liquid",     0x050E24, 0x1A1440, 0x3A3470, 0x9A94C0, 0x6A6590, 0xFFFFFF, 0xF0EDFA, 0xD6D6F0, 0x7FF0E0, 0x3A3560, 0x0B1F45, NTF_ACCENT},
+    {"onda",       "Onda",       0x101622, 0x0A0E18, 0x2A3244, 0x8A90A0, 0x5A6070, 0xFFFFFF, 0xEEF1F8, 0xD5DBEA, 0xFFFFFF, 0x303848, 0x101622, NTF_PIANO},
+    {"orbit",      "Orbit",      0x04060E, 0x0D1736, 0x1B3050, 0x3C6A8C, 0x3A4670, 0xEEF3FF, 0xC4CFEA, 0xA9B6D3, 0x5FD8FF, 0x16224A, 0x04060E, NTF_ACCENT},
+    {"techstep",   "Techstep",   0x090909, 0x121212, 0x242420, 0xF4F4F0, 0x6A6A62, 0xF4F4F0, 0xF4F4F0, 0xB8B8B0, 0xD7FF3F, 0x2A2A26, 0x090909, NTF_FLAT},
+    {"wireframe",  "Wireframe",  0x00030A, 0x00080E, 0x0A2A34, 0x1C7384, 0x2A5560, 0xE8FBFF, 0xB6E6F0, 0x8CC7D4, 0x39E6FF, 0x0A2630, 0x00090C, NTF_PIANO},
+    {"neuro",      "Neuro",      0x0B0A0A, 0x131211, 0x1D1A18, 0x34302C, 0x4A4540, 0xF2EFEA, 0xC2BCB3, 0x9A948B, 0xFF6224, 0x24201D, 0x0A0A0A, NTF_PIANO},
+    {"fosforo",    "Fosforo",    0x010703, 0x021408, 0x0E3A1C, 0x2A8046, 0x1E5A30, 0x6BFF96, 0x4FE07C, 0x3DB965, 0x6BFF96, 0x0A2A14, 0x021006, NTF_MONO},
+    {"papel",      "Papel",      0xF1EEE7, 0xFBFAF6, 0xFFFFFF, 0xCFC9BD, 0xB0AA9E, 0x1B1A17, 0x45423B, 0x666158, 0xB4442C, 0xE4DFD4, 0xF4F1EA, NTF_FLAT}
+};
+
+#define NULD_THEME_COUNT ((int)(sizeof(nuldThemes) / sizeof(nuldThemes[0])))
+
+static unsigned nuldRgbToGs(unsigned rgb, unsigned alpha)
+{
+    return GS_SETREG_RGBA((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, alpha);
+}
+
+static int nuldThemeIndex(void)
+{
+    const char *key = thmGetValue();
+    int i;
+
+    if (key != NULL) {
+        for (i = 0; i < NULD_THEME_COUNT; i++) {
+            if (strcasecmp(key, nuldThemes[i].key) == 0)
+                return i;
+        }
+    }
+
+    /* NULD's current visual default. An ordinary OPL theme name does not
+       disable the NULD layer; it simply falls back to the NULD default. */
+    return 0;
+}
 
 static void nuldText(int font, int x, int y, int align, const char *text, u64 color)
 {
@@ -33,24 +93,111 @@ static int nuldListPosition(menu_list_t *menu, submenu_list_t *current, int *tot
 {
     submenu_list_t *it;
     int pos = 0, count = 0;
-    if (!menu || !menu->item) return 0;
+
+    if (!menu || !menu->item)
+        return 0;
+
     for (it = menu->item->submenu; it; it = it->next) {
         count++;
-        if (it == current) pos = count;
+        if (it == current)
+            pos = count;
     }
-    if (total) *total = count;
+
+    if (total)
+        *total = count;
     return pos;
 }
 
-static int nuldTag(int font, int x, int y, const char *text, u64 border, u64 textColor)
+static int nuldTag(int font, int x, int y, const char *text, unsigned borderRgb, unsigned textRgb)
 {
     int tw;
-    if (!text || !text[0]) return x;
+
+    if (!text || !text[0])
+        return x;
+
     tw = rmUnScaleX(fntCalcDimensions(font, text)) + 20;
-    rmDrawRoundedRectWide(x, y, tw, 24, 8, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x10));
-    rmDrawRoundedRectWide(x, y, tw, 24, 8, border);
-    fntRenderString(font, x + 10, y + 5, ALIGN_LEFT | ALIGN_VCENTER, 0, 0, text, textColor);
+    rmDrawRoundedRectWide(x, y, tw, 24, 8, nuldRgbToGs(0xFFFFFF, 0x12));
+    rmDrawRoundedRectWide(x, y, tw, 24, 8, nuldRgbToGs(borderRgb, 0x60));
+    fntRenderString(font, x + 10, y + 5, ALIGN_LEFT | ALIGN_VCENTER, 0, 0,
+        text, nuldRgbToGs(textRgb, 0xC0));
     return x + tw + 7;
+}
+
+static void nuldDrawBackground(const nuld_theme_t *t, int w, int h, int frame)
+{
+    int y, x;
+
+    rmDrawRect(0, 0, w, h, nuldRgbToGs(t->bg, 0xFF));
+
+    switch (frame % 12) {
+    case 0:
+    case 1:
+        /* Torres: stepped horizontal bands and a restrained grid. */
+        for (y = 0; y < h; y += 32)
+            rmDrawRect(0, y, w, 1, nuldRgbToGs(t->edge, 0x35));
+        for (x = 0; x < w; x += 64)
+            rmDrawRect(x, 0, 1, h, nuldRgbToGs(t->accent, 0x18));
+        break;
+    case 2:
+    case 3:
+        /* Cristal/Aurora: layered glass bands. */
+        for (y = 0; y < h; y += 54)
+            rmDrawRect(0, y, w, 26, nuldRgbToGs(t->panel, 0x28));
+        for (x = 0; x < w; x += 96)
+            rmDrawRect(x, 0, 2, h, nuldRgbToGs(t->accent, 0x16));
+        break;
+    case 4:
+    case 5:
+        /* Liquid/Onda: animated wave lines. */
+        for (y = 150; y < h - 30; y += 28) {
+            int shift = (frame * (y / 28 + 1)) % 36;
+            rmDrawLine(-36 + shift, y, w + shift, y, nuldRgbToGs(t->accent, 0x35), 0);
+        }
+        break;
+    case 6:
+    case 7:
+        /* Orbit: concentric guide lines. */
+        for (y = 90; y < 420; y += 46)
+            rmDrawLine(w / 2 - y, 300 + y / 3, w / 2 + y, 300 + y / 3,
+                nuldRgbToGs(t->edge, 0x30), 0);
+        break;
+    case 8:
+        /* Techstep: hard grid. */
+        for (x = 0; x < w; x += 32)
+            rmDrawRect(x, 0, 1, h, nuldRgbToGs(t->edge, 0x35));
+        for (y = 0; y < h; y += 32)
+            rmDrawRect(0, y, w, 1, nuldRgbToGs(t->edge, 0x35));
+        break;
+    case 9:
+        /* Wireframe: perspective fan. */
+        for (x = 0; x < w; x += 48)
+            rmDrawLine(w / 2, h - 90, x, 160, nuldRgbToGs(t->accent, 0x42), 0);
+        for (y = 180; y < h; y += 30)
+            rmDrawLine(0, y, w, y + (y - 180) / 8, nuldRgbToGs(t->accent, 0x28), 0);
+        break;
+    case 10:
+        /* Neuro/Fosforo: bars/scanline character. */
+        for (y = 0; y < h; y += 4)
+            rmDrawRect(0, y, w, 1, nuldRgbToGs(t->accent, 0x12));
+        for (x = 28; x < w - 28; x += 42)
+            rmDrawRect(x, 150, 2, 250, nuldRgbToGs(t->accent, 0x20));
+        break;
+    default:
+        /* Papel: quiet paper rules. */
+        for (y = 86; y < h - 70; y += 54)
+            rmDrawLine(34, y, w - 34, y, nuldRgbToGs(t->edge, 0x45), 0);
+        break;
+    }
+}
+
+static void nuldDrawChrome(const nuld_theme_t *t, int x, int y, int w, int h, int focused)
+{
+    unsigned edge = nuldRgbToGs(t->edge, focused ? 0xD0 : 0x70);
+    unsigned accent = nuldRgbToGs(t->accent, focused ? 0xD0 : 0x70);
+
+    rmDrawRoundedRectWide(x - 4, y - 4, w + 8, h + 8, 10, edge);
+    if (focused)
+        rmDrawRoundedRectWide(x - 2, y - 2, w + 4, h + 4, 8, accent);
 }
 
 void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode)
@@ -67,15 +214,11 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     int titleFont;
     int bodyFont;
     int coverX, coverY;
-    int pulse;
-    static int nuldFrame;
+    int frame;
     int isArabic;
+    int themeId;
     const char *lang;
-    u64 panel = GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x62);
-    u64 edge = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x20);
-    u64 acid = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x70);
-    u64 primary = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80);
-    u64 secondary = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x54);
+    const nuld_theme_t *t;
 
     if (menu == NULL || menu->item == NULL || current == NULL)
         return;
@@ -108,30 +251,32 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     if (position <= 0 && total > 0)
         position = 1;
 
-    /* NULD owns the presentation layer; OPL keeps ownership of catalog, input,
-       source resolution and launching. Paint an opaque canvas so the legacy
-       theme is not merely visible underneath the new layout. */
-    rmDrawRect(0, 0, w, h, GS_SETREG_RGBA(0x03, 0x06, 0x0F, 0xFF));
-    rmDrawRect(0, h / 2, w, h / 2, GS_SETREG_RGBA(0x05, 0x0B, 0x18, 0xFF));
+    themeId = nuldThemeIndex();
+    t = &nuldThemes[themeId];
+    frame = guiFrameId;
 
-    nuldFrame++;
-    pulse = nuldFrame % 48;
-    if (pulse > 24) pulse = 48 - pulse;
-    pulse = (pulse * 4) / 24;
+    /* This is the actual NULD presentation pass. It paints over the legacy
+       theme so the old OPL layout cannot leak through underneath it. */
+    nuldDrawBackground(t, w, h, frame);
 
-    /* Newday header: selected game identity and compact metadata tags. */
+    /* Header / identity. */
     nuldText(titleFont, pad + 8, 18, ALIGN_LEFT | ALIGN_VCENTER,
-        isArabic ? "OPL العربي" : "OPL Arabic", primary);
-    rmDrawLine(pad + 8, headerY + 8, w - pad - 8, headerY + 8, edge);
+        isArabic ? "OPL العربي" : "OPL Arabic",
+        nuldRgbToGs(t->text, 0xE0));
+    rmDrawLine(pad + 8, headerY + 8, w - pad - 8, headerY + 8,
+        nuldRgbToGs(t->edge, 0x80), 0);
 
     coverX = pad + 18;
-    coverY = headerY + 28 - pulse;
-    if (!appMode)
+    coverY = headerY + 28;
+    if (!appMode) {
         nuldDrawSelectedGameArtwork(menu, current, coverX, coverY, 92, 126);
-    else {
-        rmDrawRoundedRectWide(coverX - 3, coverY - 3, 98, 132, 10, edge);
-        rmDrawRoundedRectWide(coverX, coverY, 92, 126, 8, GS_SETREG_RGBA(0x30, 0x48, 0x68, 0x70));
-        nuldText(titleFont, coverX + 46, coverY + 63, ALIGN_CENTER | ALIGN_VCENTER, "APP", primary);
+        nuldDrawChrome(t, coverX, coverY, 92, 126, 1);
+    } else {
+        rmDrawRoundedRectWide(coverX, coverY, 92, 126, 8,
+            nuldRgbToGs(t->panel, 0xC0));
+        nuldDrawChrome(t, coverX, coverY, 92, 126, 1);
+        nuldText(titleFont, coverX + 46, coverY + 63,
+            ALIGN_CENTER | ALIGN_VCENTER, "APP", nuldRgbToGs(t->text, 0xD0));
     }
 
     {
@@ -142,66 +287,74 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
         char gameIdLine[96];
         char posLine[32];
 
-        nuldTextBox(titleFont, textX, headerY + 34, ALIGN_LEFT, titleW, 34, title, primary);
+        nuldTextBox(titleFont, textX, headerY + 34, ALIGN_LEFT,
+            titleW, 34, title, nuldRgbToGs(t->text, 0xF0));
 
         if (startup && startup[0]) {
             snprintf(gameIdLine, sizeof(gameIdLine), "%s", startup);
-            nuldTextBox(bodyFont, textX, headerY + 68, ALIGN_LEFT, titleW, 20, gameIdLine, secondary);
+            nuldTextBox(bodyFont, textX, headerY + 68, ALIGN_LEFT,
+                titleW, 20, gameIdLine, nuldRgbToGs(t->text2, 0xD0));
         }
 
-        tagX = nuldTag(bodyFont, tagX, headerY + 96,
-            sourceLabel, acid, primary);
+        tagX = nuldTag(bodyFont, tagX, headerY + 96, sourceLabel,
+            t->accent, t->text);
 
         if (startup && startup[0] && !appMode)
             tagX = nuldTag(bodyFont, tagX, headerY + 96,
-                isArabic ? "معرّف اللعبة" : "GAME ID", edge, secondary);
+                isArabic ? "معرّف اللعبة" : "GAME ID",
+                t->edge, t->text2);
 
         if (!appMode)
             tagX = nuldTag(bodyFont, tagX, headerY + 96,
-                isArabic ? "تشغيل OPL" : "OPL ENGINE", edge, secondary);
+                isArabic ? "تشغيل OPL" : "OPL ENGINE",
+                t->edge, t->text2);
 
         snprintf(posLine, sizeof(posLine), "%02d / %02d", position, total);
-        nuldText(bodyFont, right, headerY + 126, ALIGN_RIGHT | ALIGN_VCENTER,
-            posLine, secondary);
+        nuldText(bodyFont, right, headerY + 126,
+            ALIGN_RIGHT | ALIGN_VCENTER, posLine,
+            nuldRgbToGs(t->label, 0xD0));
     }
 
-    /* A newday-style centered view indicator, shown briefly but without
-       changing OPL's actual view mode or navigation state. */
+    /* NULD-style centered library indicator. */
     {
-        const char *view = isArabic ? "عرض الألعاب" : "GAME VIEW";
+        const char *view = isArabic ? t->name : t->name;
         int vw = rmUnScaleX(fntCalcDimensions(bodyFont, view)) + 42;
         int vx = (w - vw) / 2;
         int vy = h - 92;
-        rmDrawRoundedRectWide(vx, vy, vw, 30, 10, panel);
-        rmDrawRoundedRectWide(vx, vy, vw, 30, 10, acid);
+
+        rmDrawRoundedRectWide(vx, vy, vw, 30, 10,
+            nuldRgbToGs(t->panel, 0xD0));
+        rmDrawRoundedRectWide(vx, vy, vw, 30, 10,
+            nuldRgbToGs(t->edge, 0xA0));
         nuldText(bodyFont, vx + vw / 2, vy + 15,
-            ALIGN_CENTER | ALIGN_VCENTER, view, primary);
+            ALIGN_CENTER | ALIGN_VCENTER, view,
+            nuldRgbToGs(t->text, 0xD0));
     }
 
-    /* Newday footer: OPL remains the owner of every action. */
-    rmDrawRoundedRectWide(pad, footerY, w - (pad * 2), 34, 10, panel);
+    /* OPL remains the owner of every action and input. */
+    rmDrawRoundedRectWide(pad, footerY, w - (pad * 2), 34, 10,
+        nuldRgbToGs(t->panel, 0xE0));
+
     if (isArabic) {
         nuldText(bodyFont, pad + 14, footerY + 8, ALIGN_LEFT,
-            "L1 / R1  الفلاتر", secondary);
+            "L1 / R1  الفلاتر", nuldRgbToGs(t->text2, 0xD0));
         nuldText(bodyFont, w / 2, footerY + 8, ALIGN_CENTER,
-            "◀ / ▶  التنقّل", secondary);
+            "◀ / ▶  التنقّل", nuldRgbToGs(t->text2, 0xD0));
         nuldText(bodyFont, w - pad - 14, footerY + 8, ALIGN_RIGHT,
-            "✕ تشغيل   □ تحديث   △ خيارات", primary);
+            "✕ تشغيل   □ تحديث   △ خيارات",
+            nuldRgbToGs(t->text, 0xE0));
     } else {
         nuldText(bodyFont, pad + 14, footerY + 8, ALIGN_LEFT,
-            "L1 / R1  FILTERS", secondary);
+            "L1 / R1  FILTERS", nuldRgbToGs(t->text2, 0xD0));
         nuldText(bodyFont, w / 2, footerY + 8, ALIGN_CENTER,
-            "LEFT / RIGHT  NAVIGATE", secondary);
+            "LEFT / RIGHT  NAVIGATE", nuldRgbToGs(t->text2, 0xD0));
         nuldText(bodyFont, w - pad - 14, footerY + 8, ALIGN_RIGHT,
-            "CROSS PLAY   SQUARE REFRESH   TRIANGLE OPTIONS", primary);
+            "CROSS PLAY   SQUARE REFRESH   TRIANGLE OPTIONS",
+            nuldRgbToGs(t->text, 0xE0));
     }
 
-    /* Developer credit stays inside the safe area and never participates in
-       selection, launching, or catalogue state. */
     if (isArabic)
         nuldText(bodyFont, w - pad - 14, footerY - 18, ALIGN_RIGHT,
-            "تعريب وتطوير TEa.G3 العراقي", secondary);
-    else
-        nuldText(bodyFont, w - pad - 14, footerY - 18, ALIGN_RIGHT,
-            "Arabic UI by TEa.G3", secondary);
+            "تعريب وتطوير TEa.G3 العراقي",
+            nuldRgbToGs(t->label, 0xD0));
 }
