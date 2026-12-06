@@ -463,8 +463,29 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
             actionHint, nuldRgbToGs(t->text, 0xE0));
     }
 
-    if (isArabic)
-        nuldText(bodyFont, w - pad - 14, footerY - 18, ALIGN_RIGHT,
-            "تعريب وتطوير TEa.G3 العراقي",
-            nuldRgbToGs(t->label, 0xD0));
+    if (isArabic) {
+        /* Keep the agreed developer credit on one centered visual line.
+           Draw bidi segments separately so the Latin suffix stays in place. */
+        const char *creditArabic = "تعريب المطور العراقي";
+        const char *creditDash = "—";
+        const char *creditName = "TEa.G3";
+        const int creditGap = 4;
+        int arabicWidth = rmUnScaleX(fntCalcDimensions(bodyFont, creditArabic));
+        int dashWidth = rmUnScaleX(fntCalcDimensions(bodyFont, creditDash));
+        int nameWidth = rmUnScaleX(fntCalcDimensions(bodyFont, creditName));
+        int creditWidth = arabicWidth + dashWidth + nameWidth + (creditGap * 2);
+        int creditX = (w - creditWidth) / 2;
+        int nameX = creditX;
+        int dashX = nameX + nameWidth + creditGap;
+        int arabicX = dashX + dashWidth + creditGap;
+        u64 shadow = nuldRgbToGs(0x000000, 0x90);
+        u64 foreground = nuldRgbToGs(t->text, 0xD0);
+
+        nuldText(bodyFont, nameX + 1, footerY - 17, ALIGN_LEFT | ALIGN_VCENTER, creditName, shadow);
+        nuldText(bodyFont, dashX + 1, footerY - 17, ALIGN_LEFT | ALIGN_VCENTER, creditDash, shadow);
+        nuldText(bodyFont, arabicX + 1, footerY - 17, ALIGN_LEFT | ALIGN_VCENTER, creditArabic, shadow);
+        nuldText(bodyFont, nameX, footerY - 18, ALIGN_LEFT | ALIGN_VCENTER, creditName, foreground);
+        nuldText(bodyFont, dashX, footerY - 18, ALIGN_LEFT | ALIGN_VCENTER, creditDash, foreground);
+        nuldText(bodyFont, arabicX, footerY - 18, ALIGN_LEFT | ALIGN_VCENTER, creditArabic, foreground);
+    }
 }
