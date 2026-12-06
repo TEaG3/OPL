@@ -2842,7 +2842,14 @@ void menuHandleInputMenu()
 
 static void menuRenderElements(theme_element_t *elem)
 {
-    // selected_item can't be NULL here as we only allow to switch to "Main" rendering when there is at least one device activated
+    /*
+     * Deferred device/list rebuilds may temporarily clear the active menu.
+     * Guard before _menuRequestConfig() and before reading item->current:
+     * both paths require a live selected_item.
+     */
+    if (selected_item == NULL || selected_item->item == NULL)
+        return;
+
     _menuRequestConfig();
 
     WaitSema(menuSemaId);
