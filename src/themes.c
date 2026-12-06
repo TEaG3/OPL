@@ -4193,26 +4193,6 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
 static void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
 {
     if (gPS5Mode) {
-        /* Use the NULD presentation adapter for the OPL-owned Games and Apps
-           lists. Keep the native settings renderer and all input/launch paths. */
-        if (gPS5ActiveTab == 0 || gPS5ActiveTab == 2) {
-            /* Preserve the existing OPL/PS5 artwork cache lifecycle while
-               the NULD adapter owns only the presentation pass. */
-            initPS5MaskTextures();
-            ps5ApplyLocaleFonts();
-            gPS5TextureFrame++;
-            gPS5TextureLoadsThisFrame = 0;
-            ps5CompleteAsyncTextureLoad();
-            ps5RecoverTimedOutTextureLoad();
-            if (gPS5ArtworkResolveDirty) {
-                gPS5ArtworkResolveDirty = 0;
-                clearNetCache();
-            }
-
-            nuldUiRenderAdapter(menu, item, gPS5ActiveTab == 2);
-            return;
-        }
-
         drawPS5Launcher(menu, item, elem);
         return;
     }
