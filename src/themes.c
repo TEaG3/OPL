@@ -4194,9 +4194,9 @@ static void drawItemsList(struct menu_list *menu, struct submenu_list *item, con
 {
     if (gPS5Mode) {
         /*
-         * NULD must own the actual OPL items-list render slot. Calling it
-         * after menuRenderElements() made it a detached overlay and left the
-         * native PS5 launcher as the active renderer.
+         * Route NULD through the same theme callback used by OPL's native
+         * PS5 launcher. This keeps the presentation in the renderer's normal
+         * frame lifecycle instead of adding a separate post-render pass.
          *
          * Keep OPL's menu nodes, support list, navigation and launch handlers;
          * replace presentation only on the Games tab.
