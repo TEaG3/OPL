@@ -252,26 +252,30 @@ static submenu_list_t *nuldFindVisibleNeighbor(menu_list_t *menu,
 
 /* Render a small OPL-backed game strip in NULD's main library view. */
 static void nuldDrawGameList(menu_list_t *menu, submenu_list_t *current,
-                              const nuld_theme_t *t, int bodyFont)
+                              const nuld_theme_t *t, int bodyFont, int isArabic)
 {
-    submenu_list_t *items[5] = {NULL, NULL, current, NULL, NULL};
-    int i, x = 24, y = 252, width = 204, rowH = 27;
+    enum { VISIBLE_ROWS = 7, CENTER_ROW = 3 };
+    submenu_list_t *items[VISIBLE_ROWS] = {NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+    int i, x = 24, y = 236, width = 198, rowH = 23;
+    int total = 0, position = nuldListPosition(menu, current, &total, 1);
 
-    /* Mirror NULD's left-hand title list, but read only OPL's existing
-       submenu nodes. This is presentation-only: no catalog or input changes. */
-    for (i = 1; i >= 0; i--)
+    items[CENTER_ROW] = current;
+    for (i = CENTER_ROW - 1; i >= 0; i--)
         items[i] = items[i + 1] != NULL
             ? nuldFindVisibleNeighbor(menu, items[i + 1], -1) : NULL;
-    for (i = 3; i < 5; i++)
+    for (i = CENTER_ROW + 1; i < VISIBLE_ROWS; i++)
         items[i] = items[i - 1] != NULL
             ? nuldFindVisibleNeighbor(menu, items[i - 1], 1) : NULL;
 
-    rmDrawRoundedRectWide(x, y - 9, width, rowH * 5 + 18, 8,
+    nuldText(bodyFont, x + 8, y - 20, ALIGN_LEFT | ALIGN_VCENTER,
+        isArabic ? "مكتبة الألعاب" : "GAME LIBRARY",
+        nuldRgbToGs(t->label, 0xD0));
+    rmDrawRoundedRectWide(x, y - 8, width, rowH * VISIBLE_ROWS + 16, 8,
         nuldRgbToGs(t->panel, 0xA0));
-    rmDrawRoundedRectWide(x, y - 9, width, rowH * 5 + 18, 8,
+    rmDrawRoundedRectWide(x, y - 8, width, rowH * VISIBLE_ROWS + 16, 8,
         nuldRgbToGs(t->edge, 0x55));
 
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < VISIBLE_ROWS; i++) {
         const char *label;
         int rowY = y + i * rowH;
         if (items[i] == NULL)
@@ -279,14 +283,27 @@ static void nuldDrawGameList(menu_list_t *menu, submenu_list_t *current,
         label = submenuItemGetText(&items[i]->item);
         if (label == NULL)
             label = "";
-        if (i == 2) {
-            rmDrawRoundedRectWide(x + 6, rowY, width - 12, rowH - 2, 6,
+        if (i == CENTER_ROW) {
+            rmDrawRoundedRectWide(x + 5, rowY, width - 13, rowH - 1, 6,
                 nuldRgbToGs(t->accent, 0x48));
-            nuldDrawChrome(t, x + 6, rowY, width - 12, rowH - 2, 1);
+            nuldDrawChrome(t, x + 5, rowY, width - 13, rowH - 1, 1);
         }
-        nuldTextBox(bodyFont, x + 16, rowY + 3,
-            ALIGN_LEFT | ALIGN_VCENTER, width - 30, rowH - 7, label,
-            nuldRgbToGs(i == 2 ? t->text : t->text2, i == 2 ? 0xF0 : 0xA0));
+        nuldTextBox(bodyFont, x + 13, rowY + 2,
+            ALIGN_LEFT | ALIGN_VCENTER, width - 28, rowH - 5, label,
+            nuldRgbToGs(i == CENTER_ROW ? t->text : t->text2,
+                        i == CENTER_ROW ? 0xF0 : 0xA0));
+    }
+
+    /* Thin position rail, derived from the same filtered OPL list. */
+    if (total > VISIBLE_ROWS && position > 0) {
+        int railX = x + width - 5;
+        int railY = y + 3;
+        int railH = rowH * VISIBLE_ROWS - 6;
+        int thumbH = (railH * VISIBLE_ROWS) / total;
+        int thumbY = railY + ((railH - thumbH) * (position - 1)) / (total - 1);
+        rmDrawRect(railX, railY, 2, railH, nuldRgbToGs(t->edge, 0x50));
+        rmDrawRoundedRectWide(railX - 1, thumbY, 4, thumbH, 2,
+            nuldRgbToGs(t->accent, 0xD0));
     }
 }
 
@@ -450,13 +467,10 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
 
     /* OPL submenu entries remain the source of truth for the visible game strip. */
     if (!appMode && current != NULL) {
-        nuldText(bodyFont, pad + 18, 218, ALIGN_LEFT | ALIGN_VCENTER,
-            isArabic ? "قائمة الألعاب" : "GAME LIST",
-            nuldRgbToGs(t->label, 0xD0));
         nuldText(bodyFont, (w * 2) / 3, 218, ALIGN_CENTER | ALIGN_VCENTER,
             isArabic ? "الأغلفة" : "COVERS",
             nuldRgbToGs(t->label, 0xD0));
-        nuldDrawGameList(menu, current, t, bodyFont);
+        nuldDrawGameList(menu, current, t, bodyFont, isArabic);
         nuldDrawCarousel(menu, current, t, bodyFont, w, 236);
     } else if (!appMode) {
         nuldText(bodyFont, w / 2, 268, ALIGN_CENTER | ALIGN_VCENTER,
