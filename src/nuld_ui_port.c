@@ -251,18 +251,59 @@ static submenu_list_t *nuldFindVisibleNeighbor(menu_list_t *menu,
 }
 
 /* Render a small OPL-backed game strip in NULD's main library view. */
+static void nuldDrawGameList(menu_list_t *menu, submenu_list_t *current,
+                              const nuld_theme_t *t, int bodyFont)
+{
+    submenu_list_t *items[5] = {NULL, NULL, current, NULL, NULL};
+    int i, x = 24, y = 252, width = 204, rowH = 27;
+
+    /* Mirror NULD's left-hand title list, but read only OPL's existing
+       submenu nodes. This is presentation-only: no catalog or input changes. */
+    for (i = 1; i >= 0; i--)
+        items[i] = items[i + 1] != NULL
+            ? nuldFindVisibleNeighbor(menu, items[i + 1], -1) : NULL;
+    for (i = 3; i < 5; i++)
+        items[i] = items[i - 1] != NULL
+            ? nuldFindVisibleNeighbor(menu, items[i - 1], 1) : NULL;
+
+    rmDrawRoundedRectWide(x, y - 9, width, rowH * 5 + 18, 8,
+        nuldRgbToGs(t->panel, 0xA0));
+    rmDrawRoundedRectWide(x, y - 9, width, rowH * 5 + 18, 8,
+        nuldRgbToGs(t->edge, 0x55));
+
+    for (i = 0; i < 5; i++) {
+        const char *label;
+        int rowY = y + i * rowH;
+        if (items[i] == NULL)
+            continue;
+        label = submenuItemGetText(&items[i]->item);
+        if (label == NULL)
+            label = "";
+        if (i == 2) {
+            rmDrawRoundedRectWide(x + 6, rowY, width - 12, rowH - 2, 6,
+                nuldRgbToGs(t->accent, 0x48));
+            nuldDrawChrome(t, x + 6, rowY, width - 12, rowH - 2, 1);
+        }
+        nuldTextBox(bodyFont, x + 16, rowY + 3,
+            ALIGN_LEFT | ALIGN_VCENTER, width - 30, rowH - 7, label,
+            nuldRgbToGs(i == 2 ? t->text : t->text2, i == 2 ? 0xF0 : 0xA0));
+    }
+}
+
+/* Five-cover carousel sized for OPL's 640x480 virtual display. */
 static void nuldDrawCarousel(menu_list_t *menu, submenu_list_t *current,
                              const nuld_theme_t *t, int bodyFont, int screenW, int top)
 {
     int offset;
-    int step = screenW / 6;
+    const int centerX = (screenW * 2) / 3;
+    const int step = 66;
 
     for (offset = -2; offset <= 2; offset++) {
         submenu_list_t *candidate = current;
         int walk;
         int distance = offset < 0 ? -offset : offset;
-        int cardW = offset == 0 ? 76 : 58;
-        int cardH = offset == 0 ? 104 : 84;
+        int cardW = distance == 0 ? 96 : (distance == 1 ? 72 : 58);
+        int cardH = distance == 0 ? 132 : (distance == 1 ? 100 : 80);
         int x;
         int y;
         const char *label;
@@ -273,7 +314,7 @@ static void nuldDrawCarousel(menu_list_t *menu, submenu_list_t *current,
         if (candidate == NULL || !nuldIsGameItemVisible(menu, candidate))
             continue;
 
-        x = screenW / 2 + offset * step - cardW / 2;
+        x = centerX + offset * step - cardW / 2;
         y = top + distance * 10;
 
         nuldDrawSelectedGameArtwork(menu, candidate, x, y, cardW, cardH);
@@ -282,8 +323,8 @@ static void nuldDrawCarousel(menu_list_t *menu, submenu_list_t *current,
         label = submenuItemGetText(&candidate->item);
         if (label == NULL)
             label = "";
-        nuldTextBox(bodyFont, x - 12, y + cardH + 4,
-            ALIGN_CENTER | ALIGN_VCENTER, cardW + 24, 20, label,
+        nuldTextBox(bodyFont, x - 8, y + cardH + 4,
+            ALIGN_CENTER | ALIGN_VCENTER, cardW + 16, 20, label,
             nuldRgbToGs(offset == 0 ? t->text : t->text2, offset == 0 ? 0xE0 : 0xA0));
     }
 }
@@ -410,9 +451,13 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     /* OPL submenu entries remain the source of truth for the visible game strip. */
     if (!appMode && current != NULL) {
         nuldText(bodyFont, pad + 18, 218, ALIGN_LEFT | ALIGN_VCENTER,
-            isArabic ? "مكتبة الألعاب" : "GAME LIBRARY",
+            isArabic ? "قائمة الألعاب" : "GAME LIST",
             nuldRgbToGs(t->label, 0xD0));
-        nuldDrawCarousel(menu, current, t, bodyFont, w, 214);
+        nuldText(bodyFont, (w * 2) / 3, 218, ALIGN_CENTER | ALIGN_VCENTER,
+            isArabic ? "الأغلفة" : "COVERS",
+            nuldRgbToGs(t->label, 0xD0));
+        nuldDrawGameList(menu, current, t, bodyFont);
+        nuldDrawCarousel(menu, current, t, bodyFont, w, 236);
     } else if (!appMode) {
         nuldText(bodyFont, w / 2, 268, ALIGN_CENTER | ALIGN_VCENTER,
             isArabic ? "لا توجد ألعاب في القائمة" : "NO GAMES FOUND",
