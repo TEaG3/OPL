@@ -226,11 +226,20 @@ static void nuldDrawBackground(const nuld_theme_t *t, int w, int h, int themeId,
         break;
     }
 }
-static void nuldDrawChrome(const nuld_theme_t *t, int x, int y, int w, int h, int focused)
+static unsigned nuldFocusPulse(int frame)
 {
-    unsigned edge = nuldRgbToGs(t->edge, focused ? 0xD0 : 0x70);
-    unsigned accent = nuldRgbToGs(t->accent, focused ? 0xD0 : 0x70);
+    int phase = frame % 96;
+    if (phase < 0) phase += 96;
+    if (phase > 48) phase = 96 - phase;
+    return (unsigned)(0x80 + phase * 2);
+}
 
+static void nuldDrawChrome(const nuld_theme_t *t, int x, int y, int w, int h,
+                           int focused, int frame)
+{
+    unsigned alpha = focused ? nuldFocusPulse(frame) : 0x70;
+    unsigned edge = nuldRgbToGs(t->edge, alpha);
+    unsigned accent = nuldRgbToGs(t->accent, alpha);
     rmDrawRoundedRectWide(x - 4, y - 4, w + 8, h + 8, 10, edge);
     if (focused)
         rmDrawRoundedRectWide(x - 2, y - 2, w + 4, h + 4, 8, accent);
@@ -252,7 +261,7 @@ static submenu_list_t *nuldFindVisibleNeighbor(menu_list_t *menu,
 
 /* Render a small OPL-backed game strip in NULD's main library view. */
 static void nuldDrawGameList(menu_list_t *menu, submenu_list_t *current,
-                              const nuld_theme_t *t, int bodyFont)
+                              const nuld_theme_t *t, int bodyFont, int frame)
 {
     submenu_list_t *items[5] = {NULL, NULL, current, NULL, NULL};
     int i, x = 24, y = 252, width = 204, rowH = 27;
@@ -282,7 +291,7 @@ static void nuldDrawGameList(menu_list_t *menu, submenu_list_t *current,
         if (i == 2) {
             rmDrawRoundedRectWide(x + 6, rowY, width - 12, rowH - 2, 6,
                 nuldRgbToGs(t->accent, 0x48));
-            nuldDrawChrome(t, x + 6, rowY, width - 12, rowH - 2, 1);
+            nuldDrawChrome(t, x + 6, rowY, width - 12, rowH - 2, 1, frame);
         }
         nuldTextBox(bodyFont, x + 16, rowY + 3,
             ALIGN_LEFT | ALIGN_VCENTER, width - 30, rowH - 7, label,
@@ -292,7 +301,7 @@ static void nuldDrawGameList(menu_list_t *menu, submenu_list_t *current,
 
 /* Five-cover carousel sized for OPL's 640x480 virtual display. */
 static void nuldDrawCarousel(menu_list_t *menu, submenu_list_t *current,
-                             const nuld_theme_t *t, int bodyFont, int screenW, int top)
+                             const nuld_theme_t *t, int bodyFont, int screenW, int top, int frame)
 {
     int offset;
     const int centerX = (screenW * 2) / 3;
@@ -316,9 +325,11 @@ static void nuldDrawCarousel(menu_list_t *menu, submenu_list_t *current,
 
         x = centerX + offset * step - cardW / 2;
         y = top + distance * 10;
+        if (offset == 0)
+            y += (int)(sinf((float)frame * 0.06f) * 2.0f);
 
         nuldDrawSelectedGameArtwork(menu, candidate, x, y, cardW, cardH);
-        nuldDrawChrome(t, x, y, cardW, cardH, offset == 0);
+        nuldDrawChrome(t, x, y, cardW, cardH, offset == 0, frame);
 
         label = submenuItemGetText(&candidate->item);
         if (label == NULL)
@@ -402,12 +413,12 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     coverY = headerY + 28;
     if (!appMode && current != NULL) {
         nuldDrawSelectedGameArtwork(menu, current, coverX, coverY, 92, 126);
-        nuldDrawChrome(t, coverX, coverY, 92, 126, 1);
+        nuldDrawChrome(t, coverX, coverY, 92, 126, 1, frame);
     } else {
         const char *placeholder = appMode ? "APP" : "PS2";
         rmDrawRoundedRectWide(coverX, coverY, 92, 126, 8,
             nuldRgbToGs(t->panel, 0xC0));
-        nuldDrawChrome(t, coverX, coverY, 92, 126, 1);
+        nuldDrawChrome(t, coverX, coverY, 92, 126, 1, frame);
         nuldText(titleFont, coverX + 46, coverY + 63,
             ALIGN_CENTER | ALIGN_VCENTER, placeholder, nuldRgbToGs(t->text, 0xD0));
     }
@@ -456,8 +467,8 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
         nuldText(bodyFont, (w * 2) / 3, 218, ALIGN_CENTER | ALIGN_VCENTER,
             isArabic ? "الأغلفة" : "COVERS",
             nuldRgbToGs(t->label, 0xD0));
-        nuldDrawGameList(menu, current, t, bodyFont);
-        nuldDrawCarousel(menu, current, t, bodyFont, w, 236);
+        nuldDrawGameList(menu, current, t, bodyFont, frame);
+        nuldDrawCarousel(menu, current, t, bodyFont, w, 236, frame);
     } else if (!appMode) {
         nuldText(bodyFont, w / 2, 268, ALIGN_CENTER | ALIGN_VCENTER,
             isArabic ? "لا توجد ألعاب في القائمة" : "NO GAMES FOUND",
