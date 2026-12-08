@@ -325,8 +325,11 @@ static void nuldDrawCarousel(menu_list_t *menu, submenu_list_t *current,
 
         x = centerX + offset * step - cardW / 2;
         y = top + distance * 10;
-        if (offset == 0)
-            y += (int)(sinf((float)frame * 0.06f) * 2.0f);
+        if (offset == 0) {
+            int bob = (frame / 4) % 16;
+            if (bob > 8) bob = 16 - bob;
+            y += (bob / 2) - 2;
+        }
 
         nuldDrawSelectedGameArtwork(menu, candidate, x, y, cardW, cardH);
         nuldDrawChrome(t, x, y, cardW, cardH, offset == 0, frame);
