@@ -245,6 +245,23 @@ static void nuldDrawChrome(const nuld_theme_t *t, int x, int y, int w, int h,
         rmDrawRoundedRectWide(x - 2, y - 2, w + 4, h + 4, 8, accent);
 }
 
+/* Lightweight RGB glass rim; uses OPL lines instead of a costly post-process. */
+static void nuldDrawGlassRim(int w, int h, int frame)
+{
+    unsigned pulse = nuldFocusPulse(frame) >> 2;
+    unsigned cyan = nuldRgbToGs(0x55DDEE, pulse);
+    unsigned violet = nuldRgbToGs(0x9B83FF, pulse > 0x38 ? 0x38 : pulse);
+    unsigned pink = nuldRgbToGs(0xF06AAB, pulse > 0x30 ? 0x30 : pulse);
+
+    rmDrawLine(18, 3, w - 18, 3, cyan);
+    rmDrawLine(18, h - 4, w - 18, h - 4, violet);
+    rmDrawLine(3, 18, 3, h - 18, cyan);
+    rmDrawLine(w - 4, 18, w - 4, h - 18, pink);
+    rmDrawLine(18, 5, w / 3, 5, nuldRgbToGs(0xFFFFFF, 0x18));
+    rmDrawLine((w * 2) / 3, h - 6, w - 18, h - 6,
+        nuldRgbToGs(0xFFFFFF, 0x18));
+}
+
 static submenu_list_t *nuldFindVisibleNeighbor(menu_list_t *menu,
                                                         submenu_list_t *from,
                                                         int direction)
@@ -368,6 +385,7 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     /* This is the actual NULD presentation pass. It paints over the legacy
        theme so the old OPL layout cannot leak through underneath it. */
     nuldDrawBackground(t, w, h, themeId, frame);
+    nuldDrawGlassRim(w, h, frame);
 
     /* Header / identity. */
     nuldText(titleFont, pad + 8, 18, ALIGN_LEFT | ALIGN_VCENTER,
