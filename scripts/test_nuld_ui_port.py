@@ -76,9 +76,14 @@ class NuldUiPortRegressionTests(unittest.TestCase):
         self.assertIn("gSelectButton == KEY_CIRCLE", self.port)
         self.assertIn("actionHint", self.port)
 
-    def test_nuld_library_strip_uses_opl_submenu_and_artwork_resolver(self) -> None:
+    def test_nuld_library_strip_uses_seven_opl_backed_curved_covers(self) -> None:
+        self.assertIn("for (offset = -3; offset <= 3; offset++)", self.port)
         self.assertIn("nuldDrawCarousel(menu, current", self.port)
         self.assertIn("nuldDrawSelectedGameArtwork(menu, candidate", self.port)
+        self.assertIn("int centerX = screenW / 2", self.port)
+        self.assertIn("y = top + distance * 9", self.port)
+        self.assertIn("rmDrawLine(lineX, 386, lineX + lineW, 386", self.port)
+        self.assertIn("nuldTextBox(titleFont, pad + 8, 344", self.port)
 
     def test_nuld_carousel_uses_opl_availability_and_alphabet_filters(self) -> None:
         self.assertIn("nuldIsGameItemVisible(menu, candidate)", self.port)
