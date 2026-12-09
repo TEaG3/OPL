@@ -18,20 +18,26 @@ class NuldUiPortRegressionTests(unittest.TestCase):
         start = self.menus.index("void menuRenderMain(void)")
         end = self.menus.index("void menuHandleInputMain()", start)
         block = self.menus[start:end]
-        guard = block.index("selected_item == NULL || selected_item->item == NULL")
-        dereference = block.index("list = (item_list_t *)selected_item->item->userdata")
+        self.assertIn("menu_list_t *render_item = selected_item;", block)
+        self.assertIn("if (selected_item == NULL || selected_item->item == NULL)", self.menus)
+        guard = block.index("if (render_item == NULL || render_item->item == NULL)")
+        dereference = block.index("render_item->item->userdata", guard)
         self.assertLess(guard, dereference)
 
     def test_nuld_layer_owns_empty_games_state(self) -> None:
-        self.assertIn("if (gPS5ActiveTab == 0)", self.themes)
+        self.assertIn("if (gPS5ActiveTab == 0)", self.menus)
         self.assertIn("NO GAMES FOUND", self.port)
         self.assertIn("current != NULL &&", self.port)
+        self.assertIn("nuldUiRenderAdapter(", self.menus)
 
     def test_nuld_adapter_is_called_once_from_native_items_list_render(self) -> None:
-        self.assertEqual(self.menus.count("nuldUiRenderAdapter("), 0)
-        self.assertEqual(self.themes.count("nuldUiRenderAdapter("), 1)
-        self.assertIn("nuldUiRenderAdapter(menu, item,", self.themes)
-        self.assertIn("supportList->mode == APP_MODE", self.themes)
+        self.assertEqual(self.menus.count("nuldUiRenderAdapter("), 1)
+        self.assertEqual(self.themes.count("nuldUiRenderAdapter("), 0)
+        start = self.menus.index("void menuRenderMain(void)")
+        end = self.menus.index("void menuHandleInputMain()", start)
+        render_block = self.menus[start:end]
+        self.assertIn("nuldUiRenderAdapter(", render_block)
+        self.assertIn("drawPS5Launcher(menu, item, elem);", self.themes)
 
     def test_developer_credit_uses_the_agreed_single_centered_line(self) -> None:
         self.assertIn('"تعريب المطور العراقي"', self.port)
