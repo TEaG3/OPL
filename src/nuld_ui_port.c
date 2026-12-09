@@ -259,46 +259,6 @@ static submenu_list_t *nuldFindVisibleNeighbor(menu_list_t *menu,
     return candidate;
 }
 
-/* Render a small OPL-backed game strip in NULD's main library view. */
-static void nuldDrawGameList(menu_list_t *menu, submenu_list_t *current,
-                              const nuld_theme_t *t, int bodyFont, int frame)
-{
-    submenu_list_t *items[5] = {NULL, NULL, current, NULL, NULL};
-    int i, x = 24, y = 252, width = 204, rowH = 27;
-
-    /* Mirror NULD's left-hand title list, but read only OPL's existing
-       submenu nodes. This is presentation-only: no catalog or input changes. */
-    for (i = 1; i >= 0; i--)
-        items[i] = items[i + 1] != NULL
-            ? nuldFindVisibleNeighbor(menu, items[i + 1], -1) : NULL;
-    for (i = 3; i < 5; i++)
-        items[i] = items[i - 1] != NULL
-            ? nuldFindVisibleNeighbor(menu, items[i - 1], 1) : NULL;
-
-    rmDrawRoundedRectWide(x, y - 9, width, rowH * 5 + 18, 8,
-        nuldRgbToGs(t->panel, 0xA0));
-    rmDrawRoundedRectWide(x, y - 9, width, rowH * 5 + 18, 8,
-        nuldRgbToGs(t->edge, 0x55));
-
-    for (i = 0; i < 5; i++) {
-        const char *label;
-        int rowY = y + i * rowH;
-        if (items[i] == NULL)
-            continue;
-        label = submenuItemGetText(&items[i]->item);
-        if (label == NULL)
-            label = "";
-        if (i == 2) {
-            rmDrawRoundedRectWide(x + 6, rowY, width - 12, rowH - 2, 6,
-                nuldRgbToGs(t->accent, 0x48));
-            nuldDrawChrome(t, x + 6, rowY, width - 12, rowH - 2, 1, frame);
-        }
-        nuldTextBox(bodyFont, x + 16, rowY + 3,
-            ALIGN_LEFT | ALIGN_VCENTER, width - 30, rowH - 7, label,
-            nuldRgbToGs(i == 2 ? t->text : t->text2, i == 2 ? 0xF0 : 0xA0));
-    }
-}
-
 /* Seven-cover smile carousel: the selected game is tallest at centre. */
 static void nuldDrawCarousel(menu_list_t *menu, submenu_list_t *current,
                              const nuld_theme_t *t, int bodyFont, int screenW, int top, int frame)
