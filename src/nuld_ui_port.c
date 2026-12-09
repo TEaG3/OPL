@@ -353,9 +353,11 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     int pad = 24;
     int headerY = 38;
     int footerY;
+    int carouselTop;
+    int selectedTitleY;
+    int progressY;
     int titleFont;
     int bodyFont;
-    int coverX, coverY;
     int frame;
     int isArabic;
     int themeId;
@@ -385,6 +387,9 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
         sourceLabel = appMode ? "APP" : "OPL";
 
     rmGetScreenExtents(&w, &h);
+    carouselTop = (h * 36) / 100;
+    selectedTitleY = (h * 75) / 100;
+    progressY = (h * 82) / 100;
     footerY = h - 54;
     titleFont = thmGetPS5TitleFont();
     bodyFont = gTheme ? gTheme->fonts[0] : titleFont;
