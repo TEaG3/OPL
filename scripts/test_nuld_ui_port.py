@@ -84,6 +84,9 @@ class NuldUiPortRegressionTests(unittest.TestCase):
         self.assertIn("y = top + distance * 9", self.port)
         self.assertIn("rmDrawLine(lineX, 386, lineX + lineW, 386", self.port)
         self.assertIn("nuldTextBox(titleFont, pad + 8, 344", self.port)
+        self.assertIn("static void nuldDrawGlassRim(int w, int h, int frame)", self.port)
+        self.assertIn("nuldDrawGlassRim(w, h, frame);", self.port)
+        self.assertIn("nuldRgbToGs(0x9B83FF", self.port)
 
     def test_nuld_carousel_uses_opl_availability_and_alphabet_filters(self) -> None:
         self.assertIn("nuldIsGameItemVisible(menu, candidate)", self.port)
