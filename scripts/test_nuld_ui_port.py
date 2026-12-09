@@ -66,7 +66,7 @@ class NuldUiPortRegressionTests(unittest.TestCase):
         self.assertIn("int phase = frame % 96", self.port)
         self.assertIn("nuldFocusPulse(frame)", self.port)
         self.assertIn("int bob = (frame / 4) % 16", self.port)
-        self.assertIn("nuldDrawChrome(t, x, y, cardW, cardH, offset == 0, frame)", self.port)
+        self.assertIn("nuldDrawChrome(t, x, y, cardW, cardH, distance == 0, frame)", self.port)
 
     def test_footer_hints_match_native_opl_controls(self) -> None:
         self.assertIn('"L1 / R1  التبويبات · ↑ / ↓ الحروف"', self.port)
@@ -77,13 +77,17 @@ class NuldUiPortRegressionTests(unittest.TestCase):
         self.assertIn("actionHint", self.port)
 
     def test_nuld_library_strip_uses_seven_opl_backed_curved_covers(self) -> None:
-        self.assertIn("for (offset = -3; offset <= 3; offset++)", self.port)
+        self.assertIn("for (distance = 3; distance >= 0; distance--)", self.port)
         self.assertIn("nuldDrawCarousel(menu, current", self.port)
         self.assertIn("nuldDrawSelectedGameArtwork(menu, candidate", self.port)
-        self.assertIn("int centerX = screenW / 2", self.port)
-        self.assertIn("y = top + distance * 9", self.port)
-        self.assertIn("rmDrawLine(lineX, 386, lineX + lineW, 386", self.port)
-        self.assertIn("nuldTextBox(titleFont, pad + 8, 344", self.port)
+        self.assertIn("screenW / 2", self.port)
+        self.assertIn("y = top - distance * 5", self.port)
+        self.assertIn("rmDrawLine(x - 2, y - 2, x + w + 2, y - 2", self.port)
+        self.assertIn("rmDrawRoundedRectWide(x - 4, y - 4, cardW + 8, cardH + 8", self.port)
+        self.assertIn("carouselTop = (h * 36) / 100", self.port)
+        self.assertIn("selectedTitleY = (h * 75) / 100", self.port)
+        self.assertIn("progressY = (h * 82) / 100", self.port)
+        self.assertIn("nuldTextBox(titleFont, pad + 8, selectedTitleY", self.port)
         self.assertIn("static void nuldDrawGlassRim(int w, int h, int frame)", self.port)
         self.assertIn("nuldDrawGlassRim(w, h, frame);", self.port)
         self.assertIn("nuldRgbToGs(0x9B83FF", self.port)
