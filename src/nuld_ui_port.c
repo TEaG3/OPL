@@ -299,20 +299,23 @@ static void nuldDrawGameList(menu_list_t *menu, submenu_list_t *current,
     }
 }
 
-/* Five-cover carousel sized for OPL's 640x480 virtual display. */
+/* Seven-cover smile carousel: the selected game is tallest at centre. */
 static void nuldDrawCarousel(menu_list_t *menu, submenu_list_t *current,
                              const nuld_theme_t *t, int bodyFont, int screenW, int top, int frame)
 {
     int offset;
-    const int centerX = (screenW * 2) / 3;
-    const int step = 66;
+    const int centerX = screenW / 2;
+    const int step = (screenW * 12) / 100;
 
-    for (offset = -2; offset <= 2; offset++) {
+    for (offset = -3; offset <= 3; offset++) {
         submenu_list_t *candidate = current;
         int walk;
         int distance = offset < 0 ? -offset : offset;
-        int cardW = distance == 0 ? 96 : (distance == 1 ? 72 : 58);
-        int cardH = distance == 0 ? 132 : (distance == 1 ? 100 : 80);
+        int cardW = distance == 0 ? (screenW * 15) / 100 :
+                    (distance == 1 ? (screenW * 12) / 100 :
+                    (distance == 2 ? (screenW * 10) / 100 : (screenW * 8) / 100));
+        int cardH = distance == 0 ? 132 :
+                    (distance == 1 ? 108 : (distance == 2 ? 88 : 72));
         int x;
         int y;
         const char *label;
@@ -324,7 +327,8 @@ static void nuldDrawCarousel(menu_list_t *menu, submenu_list_t *current,
             continue;
 
         x = centerX + offset * step - cardW / 2;
-        y = top + distance * 10;
+        /* The outer cards rise and shrink, forming the requested smile band. */
+        y = top + distance * 9;
         if (offset == 0) {
             int bob = (frame / 4) % 16;
             if (bob > 8) bob = 16 - bob;
@@ -338,7 +342,7 @@ static void nuldDrawCarousel(menu_list_t *menu, submenu_list_t *current,
         if (label == NULL)
             label = "";
         nuldTextBox(bodyFont, x - 8, y + cardH + 4,
-            ALIGN_CENTER | ALIGN_VCENTER, cardW + 16, 20, label,
+            ALIGN_CENTER | ALIGN_VCENTER, cardW + 16, 18, label,
             nuldRgbToGs(offset == 0 ? t->text : t->text2, offset == 0 ? 0xE0 : 0xA0));
     }
 }
@@ -412,86 +416,61 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     rmDrawLine(pad + 8, headerY + 8, w - pad - 8, headerY + 8,
         nuldRgbToGs(t->edge, 0x80));
 
-    coverX = pad + 18;
-    coverY = headerY + 28;
-    if (!appMode && current != NULL) {
-        nuldDrawSelectedGameArtwork(menu, current, coverX, coverY, 92, 126);
-        nuldDrawChrome(t, coverX, coverY, 92, 126, 1, frame);
-    } else {
-        const char *placeholder = appMode ? "APP" : "PS2";
-        rmDrawRoundedRectWide(coverX, coverY, 92, 126, 8,
-            nuldRgbToGs(t->panel, 0xC0));
-        nuldDrawChrome(t, coverX, coverY, 92, 126, 1, frame);
-        nuldText(titleFont, coverX + 46, coverY + 63,
-            ALIGN_CENTER | ALIGN_VCENTER, placeholder, nuldRgbToGs(t->text, 0xD0));
-    }
-
+    /* Selected game identity stays above the carousel; artwork is not duplicated. */
     {
-        int textX = coverX + 112;
-        int right = w - pad - 12;
-        int titleW = right - textX;
+        int textX = pad + 8;
+        int titleW = w - (pad * 2) - 16;
         int tagX = textX;
-        char gameIdLine[96];
         char posLine[32];
 
-        nuldTextBox(titleFont, textX, headerY + 34, ALIGN_LEFT,
+        nuldTextBox(titleFont, textX, headerY + 28, ALIGN_LEFT,
             titleW, 34, title, nuldRgbToGs(t->text, 0xF0));
 
-        if (startup && startup[0]) {
-            snprintf(gameIdLine, sizeof(gameIdLine), "%s", startup);
-            nuldTextBox(bodyFont, textX, headerY + 68, ALIGN_LEFT,
-                titleW, 20, gameIdLine, nuldRgbToGs(t->text2, 0xD0));
-        }
-
-        tagX = nuldTag(bodyFont, tagX, headerY + 96, sourceLabel,
-            t->accent, t->text);
-
         if (startup && startup[0] && !appMode)
-            tagX = nuldTag(bodyFont, tagX, headerY + 96,
-                isArabic ? "معرّف اللعبة" : "GAME ID",
+            tagX = nuldTag(bodyFont, tagX, headerY + 70, startup,
                 t->edge, t->text2);
 
+        tagX = nuldTag(bodyFont, tagX, headerY + 70, sourceLabel,
+            t->accent, t->text);
+
         if (!appMode)
-            tagX = nuldTag(bodyFont, tagX, headerY + 96,
+            tagX = nuldTag(bodyFont, tagX, headerY + 70,
                 isArabic ? "تشغيل OPL" : "OPL ENGINE",
                 t->edge, t->text2);
 
         snprintf(posLine, sizeof(posLine), "%02d / %02d", position, total);
-        nuldText(bodyFont, right, headerY + 126,
+        nuldText(bodyFont, w - pad - 8, headerY + 70,
             ALIGN_RIGHT | ALIGN_VCENTER, posLine,
             nuldRgbToGs(t->label, 0xD0));
     }
 
-    /* OPL submenu entries remain the source of truth for the visible game strip. */
+    /* The strip reads only OPL's existing filtered submenu and artwork cache. */
     if (!appMode && current != NULL) {
-        nuldText(bodyFont, pad + 18, 218, ALIGN_LEFT | ALIGN_VCENTER,
-            isArabic ? "قائمة الألعاب" : "GAME LIST",
+        nuldText(bodyFont, w / 2, 154, ALIGN_CENTER | ALIGN_VCENTER,
+            isArabic ? "مكتبة الألعاب" : "GAME LIBRARY",
             nuldRgbToGs(t->label, 0xD0));
-        nuldText(bodyFont, (w * 2) / 3, 218, ALIGN_CENTER | ALIGN_VCENTER,
-            isArabic ? "الأغلفة" : "COVERS",
-            nuldRgbToGs(t->label, 0xD0));
-        nuldDrawGameList(menu, current, t, bodyFont, frame);
-        nuldDrawCarousel(menu, current, t, bodyFont, w, 236, frame);
+        nuldDrawCarousel(menu, current, t, bodyFont, w, 176, frame);
+
+        /* Slim progress rule and selected-index marker. */
+        {
+            int lineX = w / 4;
+            int lineW = w / 2;
+            int markerX = lineX;
+            if (total > 1)
+                markerX += ((position - 1) * lineW) / (total - 1);
+            rmDrawLine(lineX, 386, lineX + lineW, 386,
+                nuldRgbToGs(t->edge, 0x90));
+            rmDrawRect(markerX - 1, 382, 3, 9,
+                nuldRgbToGs(t->accent, 0xF0));
+        }
+
+        nuldTextBox(titleFont, pad + 8, 344, ALIGN_CENTER | ALIGN_VCENTER,
+            w - (pad * 2) - 16, 34, title,
+            nuldRgbToGs(t->text, 0xF0));
     } else if (!appMode) {
         nuldText(bodyFont, w / 2, 268, ALIGN_CENTER | ALIGN_VCENTER,
             isArabic ? "لا توجد ألعاب في القائمة" : "NO GAMES FOUND",
             nuldRgbToGs(t->text2, 0xD0));
-    }
-
-    /* NULD-style centered library indicator. */
-    {
-        const char *view = t->name;
-        int vw = rmUnScaleX(fntCalcDimensions(bodyFont, view)) + 42;
-        int vx = (w - vw) / 2;
-        int vy = h - 92;
-
-        rmDrawRoundedRectWide(vx, vy, vw, 30, 10,
-            nuldRgbToGs(t->panel, 0xD0));
-        rmDrawRoundedRectWide(vx, vy, vw, 30, 10,
-            nuldRgbToGs(t->edge, 0xA0));
-        nuldText(bodyFont, vx + vw / 2, vy + 15,
-            ALIGN_CENTER | ALIGN_VCENTER, view,
-            nuldRgbToGs(t->text, 0xD0));
     }
 
     /* OPL remains the owner of every action and input. */
