@@ -447,7 +447,7 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
         nuldText(bodyFont, w / 2, 142, ALIGN_CENTER | ALIGN_VCENTER,
             isArabic ? "مكتبة الألعاب" : "GAME LIBRARY",
             nuldRgbToGs(t->label, 0xD0));
-        nuldDrawCarousel(menu, current, t, bodyFont, w, 184, frame);
+        nuldDrawCarousel(menu, current, t, bodyFont, w, carouselTop, frame);
 
         /* Slim progress rule and selected-index marker. */
         {
@@ -456,13 +456,13 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
             int markerX = lineX;
             if (total > 1)
                 markerX += ((position - 1) * lineW) / (total - 1);
-            rmDrawLine(lineX, 394, lineX + lineW, 394,
+            rmDrawLine(lineX, progressY, lineX + lineW, progressY,
                 nuldRgbToGs(t->edge, 0x90));
-            rmDrawRect(markerX - 1, 390, 3, 9,
+            rmDrawRect(markerX - 1, progressY - 4, 3, 9,
                 nuldRgbToGs(t->accent, 0xF0));
         }
 
-        nuldTextBox(titleFont, pad + 8, 344, ALIGN_CENTER | ALIGN_VCENTER,
+        nuldTextBox(titleFont, pad + 8, selectedTitleY, ALIGN_CENTER | ALIGN_VCENTER,
             w - (pad * 2) - 16, 34, title,
             nuldRgbToGs(t->text, 0xF0));
     } else if (!appMode) {
