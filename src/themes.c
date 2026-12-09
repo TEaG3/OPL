@@ -4194,21 +4194,11 @@ static void drawItemsList(struct menu_list *menu, struct submenu_list *item, con
 {
     if (gPS5Mode) {
         /*
-         * Route NULD through the same theme callback used by OPL's native
-         * PS5 launcher. This keeps the presentation in the renderer's normal
-         * frame lifecycle instead of adding a separate post-render pass.
-         *
-         * Keep OPL's menu nodes, support list, navigation and launch handlers;
-         * replace presentation only on the Games tab.
+         * The Games tab is rendered once from menuRenderMain() by NULD.
+         * This native theme callback remains responsible for Apps/settings
+         * and must not start a second full-screen NULD pass.
          */
-        if (gPS5ActiveTab == 0) {
-            item_list_t *supportList = (menu != NULL && menu->item != NULL)
-                ? (item_list_t *)menu->item->userdata : NULL;
-            nuldUiRenderAdapter(menu, item,
-                supportList != NULL && supportList->mode == APP_MODE);
-        } else {
-            drawPS5Launcher(menu, item, elem);
-        }
+        drawPS5Launcher(menu, item, elem);
         return;
     }
 

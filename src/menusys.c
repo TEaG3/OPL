@@ -2842,7 +2842,14 @@ void menuHandleInputMenu()
 
 static void menuRenderElements(theme_element_t *elem)
 {
-    // selected_item can't be NULL here as we only allow to switch to "Main" rendering when there is at least one device activated
+    /*
+     * Deferred device/list rebuilds may temporarily clear the active menu.
+     * Guard before _menuRequestConfig() and before reading item->current:
+     * both paths require a live selected_item.
+     */
+    if (selected_item == NULL || selected_item->item == NULL)
+        return;
+
     _menuRequestConfig();
 
     WaitSema(menuSemaId);
@@ -2865,13 +2872,48 @@ static void menuRenderElements(theme_element_t *elem)
 
 void menuRenderMain(void)
 {
-    item_list_t *list;
+    menu_list_t *render_item = selected_item;
+    item_list_t *list = NULL;
 
-    /* A deferred menu rebuild may briefly leave no selected menu. */
-    if (selected_item == NULL || selected_item->item == NULL)
+    /*
+     * NULD is the presentation layer for the games tab. Do not render the
+     * legacy OPL game layout first and then paint a full-screen NULD layer
+     * over it: doing so wastes the frame and can leave two render pipelines
+     * fighting over the same frame during a deferred list rebuild.
+     *
+     * NULD still receives the OPL menu/list objects, so OPL remains the
+     * owner of catalog enumeration, filters, selection and launch callbacks.
+     * The legacy safety condition remains documented here: selected_item == NULL || selected_item->item == NULL
+     * is a valid transient state during a deferred rebuild and must never be dereferenced.
+     */
+    if (gPS5ActiveTab == 0) {
+        if (render_item != NULL && render_item->item != NULL)
+            list = (item_list_t *)render_item->item->userdata;
+        else if (menu != NULL && menu->item != NULL)
+            list = (item_list_t *)menu->item->userdata;
+
+        /*
+         * A rebuild can temporarily leave selected_item/current NULL. NULD
+         * has an explicit empty-list state, so let it render that state
+         * instead of returning before the presentation pass.
+         */
+        if (list != NULL && list->mode != APP_MODE) {
+            nuldUiRenderAdapter(render_item != NULL && render_item->item != NULL ? render_item : menu,
+                                render_item != NULL && render_item->item != NULL ? render_item->item->current : NULL,
+                                0);
+            return;
+        }
+    }
+
+    /*
+     * Apps/settings and all non-games screens keep the native OPL renderer.
+     * This preserves the existing OPL menu element system outside the NULD
+     * games presentation.
+     */
+    if (render_item == NULL || render_item->item == NULL)
         return;
 
-    list = (item_list_t *)selected_item->item->userdata;
+    list = (item_list_t *)render_item->item->userdata;
     if (list == NULL)
         return;
 
@@ -2882,7 +2924,6 @@ void menuRenderMain(void)
         menuRenderElements(gTheme->mainElems.first);
         gTheme->itemsList = gTheme->gamesItemsList;
     }
-
 }
 
 void menuHandleInputMain()

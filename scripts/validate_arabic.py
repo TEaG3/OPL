@@ -191,8 +191,8 @@ def main() -> int:
     nuld_draw_enabled = (
         "int gPS5Mode = 1;" in opl_source
         and "drawPS5Launcher(menu, item, elem);" in theme_source
-        and "nuldUiRenderAdapter(menu, item," in theme_source
-        and "if (gPS5ActiveTab == 0)" in theme_source
+        and "nuldUiRenderAdapter(" in menus_source
+        and "if (gPS5ActiveTab == 0)" in menus_source
         and "NO GAMES FOUND" in nuld_port_source
     )
     nuld_theme_mapping = (
@@ -206,10 +206,20 @@ def main() -> int:
         and '"NULD - %s"' in theme_source
         and "themes[i].filePath != NULL" in theme_source
     )
+    main_render_start = menus_source.find("void menuRenderMain(void)")
+    main_render_end = menus_source.find("void menuHandleInputMain()", main_render_start)
+    main_render_source = (
+        menus_source[main_render_start:main_render_end]
+        if main_render_start >= 0 and main_render_end > main_render_start else ""
+    )
     nuld_menu_guarded = (
-        "selected_item == NULL || selected_item->item == NULL" in menus_source
-        and menus_source.find("selected_item == NULL || selected_item->item == NULL")
-            < menus_source.find("list = (item_list_t *)selected_item->item->userdata")
+        "if (selected_item == NULL || selected_item->item == NULL)" in menus_source
+        and "menu_list_t *render_item = selected_item;" in main_render_source
+        and "if (render_item == NULL || render_item->item == NULL)" in main_render_source
+        and "render_item->item->userdata" in main_render_source
+        and "nuldUiRenderAdapter(" in main_render_source
+        and main_render_source.find("if (render_item == NULL || render_item->item == NULL)")
+            < main_render_source.find("render_item->item->userdata", main_render_source.find("if (render_item == NULL || render_item->item == NULL)"))
     )
     nuld_button_hint = (
         "gSelectButton == KEY_CIRCLE" in nuld_port_source
