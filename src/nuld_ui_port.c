@@ -237,12 +237,23 @@ static unsigned nuldFocusPulse(int frame)
 static void nuldDrawChrome(const nuld_theme_t *t, int x, int y, int w, int h,
                            int focused, int frame)
 {
-    unsigned alpha = focused ? nuldFocusPulse(frame) : 0x70;
+    unsigned alpha = focused ? nuldFocusPulse(frame) : 0x48;
     unsigned edge = nuldRgbToGs(t->edge, alpha);
-    unsigned accent = nuldRgbToGs(t->accent, alpha);
-    rmDrawRoundedRectWide(x - 4, y - 4, w + 8, h + 8, 10, edge);
-    if (focused)
-        rmDrawRoundedRectWide(x - 2, y - 2, w + 4, h + 4, 8, accent);
+    unsigned accent = nuldRgbToGs(t->accent, focused ? alpha : 0x48);
+    int corner = focused ? 9 : 5;
+
+    /* Outline only: never paint a filled panel over the actual cover texture. */
+    rmDrawLine(x - 2, y - 2, x + w + 2, y - 2, edge);
+    rmDrawLine(x - 2, y + h + 2, x + w + 2, y + h + 2, edge);
+    rmDrawLine(x - 2, y - 2, x - 2, y + h + 2, edge);
+    rmDrawLine(x + w + 2, y - 2, x + w + 2, y + h + 2, edge);
+
+    /* Bright top rail and restrained corner markers establish focus depth. */
+    if (focused) {
+        rmDrawLine(x + corner, y - 3, x + w - corner, y - 3, accent);
+        rmDrawLine(x - 2, y - 2, x + 7, y - 2, accent);
+        rmDrawLine(x + w - 7, y + h + 2, x + w + 2, y + h + 2, accent);
+    }
 }
 
 /* Lightweight RGB glass rim; uses OPL lines instead of a costly post-process. */
@@ -276,54 +287,61 @@ static submenu_list_t *nuldFindVisibleNeighbor(menu_list_t *menu,
     return candidate;
 }
 
-/* Seven-cover smile carousel: the selected game is tallest at centre. */
+/* Seven-cover smile carousel: draw outer cards first, selected cover last. */
 static void nuldDrawCarousel(menu_list_t *menu, submenu_list_t *current,
                              const nuld_theme_t *t, int bodyFont, int screenW, int top, int frame)
 {
-    int offset;
-    const int centerX = screenW / 2;
-    const int step = (screenW * 12) / 100;
+    int distance;
 
-    for (offset = -3; offset <= 3; offset++) {
-        submenu_list_t *candidate = current;
-        int walk;
-        int distance = offset < 0 ? -offset : offset;
-        int cardW = distance == 0 ? (screenW * 15) / 100 :
-                    (distance == 1 ? (screenW * 12) / 100 :
-                    (distance == 2 ? (screenW * 10) / 100 : (screenW * 8) / 100));
-        int cardH = distance == 0 ? 132 :
-                    (distance == 1 ? 108 : (distance == 2 ? 88 : 72));
-        int x;
-        int y;
-        const char *label;
+    for (distance = 3; distance >= 0; distance--) {
+        int side;
+        for (side = -1; side <= 1; side += 2) {
+            int offset = distance * side;
+            submenu_list_t *candidate = current;
+            int walk;
+            int cardW = distance == 0 ? (screenW * 17) / 100 :
+                        (distance == 1 ? (screenW * 14) / 100 :
+                        (distance == 2 ? (screenW * 11) / 100 : (screenW * 9) / 100));
+            int cardH = distance == 0 ? 148 :
+                        (distance == 1 ? 122 : (distance == 2 ? 98 : 78));
+            int x;
+            int y;
+            const char *label;
 
-        for (walk = 0; walk < distance && candidate != NULL; walk++)
-            candidate = nuldFindVisibleNeighbor(menu, candidate, offset < 0 ? -1 : 1);
+            if (distance == 0 && side > 0)
+                continue;
 
-        if (candidate == NULL || !nuldIsGameItemVisible(menu, candidate))
-            continue;
+            for (walk = 0; walk < distance && candidate != NULL; walk++)
+                candidate = nuldFindVisibleNeighbor(menu, candidate, offset < 0 ? -1 : 1);
 
-        x = centerX + offset * step - cardW / 2;
-        /* The outer cards rise and shrink, forming the requested smile band. */
-        y = top + distance * 9;
-        if (offset == 0) {
-            int bob = (frame / 4) % 16;
-            if (bob > 8) bob = 16 - bob;
-            y += (bob / 2) - 2;
+            if (candidate == NULL || !nuldIsGameItemVisible(menu, candidate))
+                continue;
+
+            x = (screenW / 2) + offset * ((screenW * 135) / 1000) - cardW / 2;
+            /* Far covers lift slightly while their lower edges step upward. */
+            y = top - distance * 5;
+            if (distance == 0) {
+                int bob = (frame / 4) % 16;
+                if (bob > 8) bob = 16 - bob;
+                y += (bob / 2) - 2;
+            }
+
+            /* A dark backplate creates separation without obscuring the cover. */
+            rmDrawRoundedRectWide(x - 4, y - 4, cardW + 8, cardH + 8, 9,
+                nuldRgbToGs(0x000000, distance == 0 ? 0xB0 : 0x88));
+            nuldDrawSelectedGameArtwork(menu, candidate, x, y, cardW, cardH);
+            nuldDrawChrome(t, x, y, cardW, cardH, distance == 0, frame);
+
+            label = submenuItemGetText(&candidate->item);
+            if (label == NULL)
+                label = "";
+            nuldTextBox(bodyFont, x - 10, y + cardH + 5,
+                ALIGN_CENTER | ALIGN_VCENTER, cardW + 20, 18, label,
+                nuldRgbToGs(distance == 0 ? t->text : t->text2,
+                    distance == 0 ? 0xF0 : 0x98));
         }
-
-        nuldDrawSelectedGameArtwork(menu, candidate, x, y, cardW, cardH);
-        nuldDrawChrome(t, x, y, cardW, cardH, offset == 0, frame);
-
-        label = submenuItemGetText(&candidate->item);
-        if (label == NULL)
-            label = "";
-        nuldTextBox(bodyFont, x - 8, y + cardH + 4,
-            ALIGN_CENTER | ALIGN_VCENTER, cardW + 16, 18, label,
-            nuldRgbToGs(offset == 0 ? t->text : t->text2, offset == 0 ? 0xE0 : 0xA0));
     }
 }
-
 void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode)
 {
     item_list_t *support = NULL;
@@ -401,33 +419,35 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
         int tagX = textX;
         char posLine[32];
 
-        nuldTextBox(titleFont, textX, headerY + 28, ALIGN_LEFT,
-            titleW, 34, title, nuldRgbToGs(t->text, 0xF0));
+        /* Keep the header quiet so the selected title can own the lower stage. */
+        nuldText(bodyFont, textX, headerY + 28, ALIGN_LEFT | ALIGN_VCENTER,
+            isArabic ? "تصفح مكتبة الألعاب" : "BROWSE YOUR LIBRARY",
+            nuldRgbToGs(t->label, 0xC0));
 
         if (startup && startup[0] && !appMode)
-            tagX = nuldTag(bodyFont, tagX, headerY + 70, startup,
+            tagX = nuldTag(bodyFont, tagX, headerY + 48, startup,
                 t->edge, t->text2);
 
-        tagX = nuldTag(bodyFont, tagX, headerY + 70, sourceLabel,
+        tagX = nuldTag(bodyFont, tagX, headerY + 48, sourceLabel,
             t->accent, t->text);
 
         if (!appMode)
-            tagX = nuldTag(bodyFont, tagX, headerY + 70,
+            tagX = nuldTag(bodyFont, tagX, headerY + 48,
                 isArabic ? "تشغيل OPL" : "OPL ENGINE",
                 t->edge, t->text2);
 
         snprintf(posLine, sizeof(posLine), "%02d / %02d", position, total);
-        nuldText(bodyFont, w - pad - 8, headerY + 70,
+        nuldText(bodyFont, w - pad - 8, headerY + 48,
             ALIGN_RIGHT | ALIGN_VCENTER, posLine,
             nuldRgbToGs(t->label, 0xD0));
     }
 
     /* The strip reads only OPL's existing filtered submenu and artwork cache. */
     if (!appMode && current != NULL) {
-        nuldText(bodyFont, w / 2, 154, ALIGN_CENTER | ALIGN_VCENTER,
+        nuldText(bodyFont, w / 2, 142, ALIGN_CENTER | ALIGN_VCENTER,
             isArabic ? "مكتبة الألعاب" : "GAME LIBRARY",
             nuldRgbToGs(t->label, 0xD0));
-        nuldDrawCarousel(menu, current, t, bodyFont, w, 176, frame);
+        nuldDrawCarousel(menu, current, t, bodyFont, w, 184, frame);
 
         /* Slim progress rule and selected-index marker. */
         {
@@ -436,9 +456,9 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
             int markerX = lineX;
             if (total > 1)
                 markerX += ((position - 1) * lineW) / (total - 1);
-            rmDrawLine(lineX, 386, lineX + lineW, 386,
+            rmDrawLine(lineX, 394, lineX + lineW, 394,
                 nuldRgbToGs(t->edge, 0x90));
-            rmDrawRect(markerX - 1, 382, 3, 9,
+            rmDrawRect(markerX - 1, 390, 3, 9,
                 nuldRgbToGs(t->accent, 0xF0));
         }
 
