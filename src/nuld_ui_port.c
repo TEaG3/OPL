@@ -226,14 +226,40 @@ static void nuldDrawBackground(const nuld_theme_t *t, int w, int h, int themeId,
         break;
     }
 }
-static void nuldDrawChrome(const nuld_theme_t *t, int x, int y, int w, int h, int focused)
+static unsigned nuldFocusPulse(int frame)
 {
-    unsigned edge = nuldRgbToGs(t->edge, focused ? 0xD0 : 0x70);
-    unsigned accent = nuldRgbToGs(t->accent, focused ? 0xD0 : 0x70);
+    int phase = frame % 96;
+    if (phase < 0) phase += 96;
+    if (phase > 48) phase = 96 - phase;
+    return (unsigned)(0x80 + phase * 2);
+}
 
+static void nuldDrawChrome(const nuld_theme_t *t, int x, int y, int w, int h,
+                           int focused, int frame)
+{
+    unsigned alpha = focused ? nuldFocusPulse(frame) : 0x70;
+    unsigned edge = nuldRgbToGs(t->edge, alpha);
+    unsigned accent = nuldRgbToGs(t->accent, alpha);
     rmDrawRoundedRectWide(x - 4, y - 4, w + 8, h + 8, 10, edge);
     if (focused)
         rmDrawRoundedRectWide(x - 2, y - 2, w + 4, h + 4, 8, accent);
+}
+
+/* Lightweight RGB glass rim; uses OPL lines instead of a costly post-process. */
+static void nuldDrawGlassRim(int w, int h, int frame)
+{
+    unsigned pulse = nuldFocusPulse(frame) >> 2;
+    unsigned cyan = nuldRgbToGs(0x55DDEE, pulse);
+    unsigned violet = nuldRgbToGs(0x9B83FF, pulse > 0x38 ? 0x38 : pulse);
+    unsigned pink = nuldRgbToGs(0xF06AAB, pulse > 0x30 ? 0x30 : pulse);
+
+    rmDrawLine(18, 3, w - 18, 3, cyan);
+    rmDrawLine(18, h - 4, w - 18, h - 4, violet);
+    rmDrawLine(3, 18, 3, h - 18, cyan);
+    rmDrawLine(w - 4, 18, w - 4, h - 18, pink);
+    rmDrawLine(18, 5, w / 3, 5, nuldRgbToGs(0xFFFFFF, 0x18));
+    rmDrawLine((w * 2) / 3, h - 6, w - 18, h - 6,
+        nuldRgbToGs(0xFFFFFF, 0x18));
 }
 
 static submenu_list_t *nuldFindVisibleNeighbor(menu_list_t *menu,
@@ -250,60 +276,23 @@ static submenu_list_t *nuldFindVisibleNeighbor(menu_list_t *menu,
     return candidate;
 }
 
-/* Render a small OPL-backed game strip in NULD's main library view. */
-static void nuldDrawGameList(menu_list_t *menu, submenu_list_t *current,
-                              const nuld_theme_t *t, int bodyFont)
-{
-    submenu_list_t *items[5] = {NULL, NULL, current, NULL, NULL};
-    int i, x = 24, y = 252, width = 204, rowH = 27;
-
-    /* Mirror NULD's left-hand title list, but read only OPL's existing
-       submenu nodes. This is presentation-only: no catalog or input changes. */
-    for (i = 1; i >= 0; i--)
-        items[i] = items[i + 1] != NULL
-            ? nuldFindVisibleNeighbor(menu, items[i + 1], -1) : NULL;
-    for (i = 3; i < 5; i++)
-        items[i] = items[i - 1] != NULL
-            ? nuldFindVisibleNeighbor(menu, items[i - 1], 1) : NULL;
-
-    rmDrawRoundedRectWide(x, y - 9, width, rowH * 5 + 18, 8,
-        nuldRgbToGs(t->panel, 0xA0));
-    rmDrawRoundedRectWide(x, y - 9, width, rowH * 5 + 18, 8,
-        nuldRgbToGs(t->edge, 0x55));
-
-    for (i = 0; i < 5; i++) {
-        const char *label;
-        int rowY = y + i * rowH;
-        if (items[i] == NULL)
-            continue;
-        label = submenuItemGetText(&items[i]->item);
-        if (label == NULL)
-            label = "";
-        if (i == 2) {
-            rmDrawRoundedRectWide(x + 6, rowY, width - 12, rowH - 2, 6,
-                nuldRgbToGs(t->accent, 0x48));
-            nuldDrawChrome(t, x + 6, rowY, width - 12, rowH - 2, 1);
-        }
-        nuldTextBox(bodyFont, x + 16, rowY + 3,
-            ALIGN_LEFT | ALIGN_VCENTER, width - 30, rowH - 7, label,
-            nuldRgbToGs(i == 2 ? t->text : t->text2, i == 2 ? 0xF0 : 0xA0));
-    }
-}
-
-/* Five-cover carousel sized for OPL's 640x480 virtual display. */
+/* Seven-cover smile carousel: the selected game is tallest at centre. */
 static void nuldDrawCarousel(menu_list_t *menu, submenu_list_t *current,
-                             const nuld_theme_t *t, int bodyFont, int screenW, int top)
+                             const nuld_theme_t *t, int bodyFont, int screenW, int top, int frame)
 {
     int offset;
-    const int centerX = (screenW * 2) / 3;
-    const int step = 66;
+    const int centerX = screenW / 2;
+    const int step = (screenW * 12) / 100;
 
-    for (offset = -2; offset <= 2; offset++) {
+    for (offset = -3; offset <= 3; offset++) {
         submenu_list_t *candidate = current;
         int walk;
         int distance = offset < 0 ? -offset : offset;
-        int cardW = distance == 0 ? 96 : (distance == 1 ? 72 : 58);
-        int cardH = distance == 0 ? 132 : (distance == 1 ? 100 : 80);
+        int cardW = distance == 0 ? (screenW * 15) / 100 :
+                    (distance == 1 ? (screenW * 12) / 100 :
+                    (distance == 2 ? (screenW * 10) / 100 : (screenW * 8) / 100));
+        int cardH = distance == 0 ? 132 :
+                    (distance == 1 ? 108 : (distance == 2 ? 88 : 72));
         int x;
         int y;
         const char *label;
@@ -315,16 +304,22 @@ static void nuldDrawCarousel(menu_list_t *menu, submenu_list_t *current,
             continue;
 
         x = centerX + offset * step - cardW / 2;
-        y = top + distance * 10;
+        /* The outer cards rise and shrink, forming the requested smile band. */
+        y = top + distance * 9;
+        if (offset == 0) {
+            int bob = (frame / 4) % 16;
+            if (bob > 8) bob = 16 - bob;
+            y += (bob / 2) - 2;
+        }
 
         nuldDrawSelectedGameArtwork(menu, candidate, x, y, cardW, cardH);
-        nuldDrawChrome(t, x, y, cardW, cardH, offset == 0);
+        nuldDrawChrome(t, x, y, cardW, cardH, offset == 0, frame);
 
         label = submenuItemGetText(&candidate->item);
         if (label == NULL)
             label = "";
         nuldTextBox(bodyFont, x - 8, y + cardH + 4,
-            ALIGN_CENTER | ALIGN_VCENTER, cardW + 16, 20, label,
+            ALIGN_CENTER | ALIGN_VCENTER, cardW + 16, 18, label,
             nuldRgbToGs(offset == 0 ? t->text : t->text2, offset == 0 ? 0xE0 : 0xA0));
     }
 }
@@ -390,6 +385,7 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     /* This is the actual NULD presentation pass. It paints over the legacy
        theme so the old OPL layout cannot leak through underneath it. */
     nuldDrawBackground(t, w, h, themeId, frame);
+    nuldDrawGlassRim(w, h, frame);
 
     /* Header / identity. */
     nuldText(titleFont, pad + 8, 18, ALIGN_LEFT | ALIGN_VCENTER,
@@ -398,86 +394,61 @@ void nuldUiRenderAdapter(menu_list_t *menu, submenu_list_t *current, int appMode
     rmDrawLine(pad + 8, headerY + 8, w - pad - 8, headerY + 8,
         nuldRgbToGs(t->edge, 0x80));
 
-    coverX = pad + 18;
-    coverY = headerY + 28;
-    if (!appMode && current != NULL) {
-        nuldDrawSelectedGameArtwork(menu, current, coverX, coverY, 92, 126);
-        nuldDrawChrome(t, coverX, coverY, 92, 126, 1);
-    } else {
-        const char *placeholder = appMode ? "APP" : "PS2";
-        rmDrawRoundedRectWide(coverX, coverY, 92, 126, 8,
-            nuldRgbToGs(t->panel, 0xC0));
-        nuldDrawChrome(t, coverX, coverY, 92, 126, 1);
-        nuldText(titleFont, coverX + 46, coverY + 63,
-            ALIGN_CENTER | ALIGN_VCENTER, placeholder, nuldRgbToGs(t->text, 0xD0));
-    }
-
+    /* Selected game identity stays above the carousel; artwork is not duplicated. */
     {
-        int textX = coverX + 112;
-        int right = w - pad - 12;
-        int titleW = right - textX;
+        int textX = pad + 8;
+        int titleW = w - (pad * 2) - 16;
         int tagX = textX;
-        char gameIdLine[96];
         char posLine[32];
 
-        nuldTextBox(titleFont, textX, headerY + 34, ALIGN_LEFT,
+        nuldTextBox(titleFont, textX, headerY + 28, ALIGN_LEFT,
             titleW, 34, title, nuldRgbToGs(t->text, 0xF0));
 
-        if (startup && startup[0]) {
-            snprintf(gameIdLine, sizeof(gameIdLine), "%s", startup);
-            nuldTextBox(bodyFont, textX, headerY + 68, ALIGN_LEFT,
-                titleW, 20, gameIdLine, nuldRgbToGs(t->text2, 0xD0));
-        }
-
-        tagX = nuldTag(bodyFont, tagX, headerY + 96, sourceLabel,
-            t->accent, t->text);
-
         if (startup && startup[0] && !appMode)
-            tagX = nuldTag(bodyFont, tagX, headerY + 96,
-                isArabic ? "معرّف اللعبة" : "GAME ID",
+            tagX = nuldTag(bodyFont, tagX, headerY + 70, startup,
                 t->edge, t->text2);
 
+        tagX = nuldTag(bodyFont, tagX, headerY + 70, sourceLabel,
+            t->accent, t->text);
+
         if (!appMode)
-            tagX = nuldTag(bodyFont, tagX, headerY + 96,
+            tagX = nuldTag(bodyFont, tagX, headerY + 70,
                 isArabic ? "تشغيل OPL" : "OPL ENGINE",
                 t->edge, t->text2);
 
         snprintf(posLine, sizeof(posLine), "%02d / %02d", position, total);
-        nuldText(bodyFont, right, headerY + 126,
+        nuldText(bodyFont, w - pad - 8, headerY + 70,
             ALIGN_RIGHT | ALIGN_VCENTER, posLine,
             nuldRgbToGs(t->label, 0xD0));
     }
 
-    /* OPL submenu entries remain the source of truth for the visible game strip. */
+    /* The strip reads only OPL's existing filtered submenu and artwork cache. */
     if (!appMode && current != NULL) {
-        nuldText(bodyFont, pad + 18, 218, ALIGN_LEFT | ALIGN_VCENTER,
-            isArabic ? "قائمة الألعاب" : "GAME LIST",
+        nuldText(bodyFont, w / 2, 154, ALIGN_CENTER | ALIGN_VCENTER,
+            isArabic ? "مكتبة الألعاب" : "GAME LIBRARY",
             nuldRgbToGs(t->label, 0xD0));
-        nuldText(bodyFont, (w * 2) / 3, 218, ALIGN_CENTER | ALIGN_VCENTER,
-            isArabic ? "الأغلفة" : "COVERS",
-            nuldRgbToGs(t->label, 0xD0));
-        nuldDrawGameList(menu, current, t, bodyFont);
-        nuldDrawCarousel(menu, current, t, bodyFont, w, 236);
+        nuldDrawCarousel(menu, current, t, bodyFont, w, 176, frame);
+
+        /* Slim progress rule and selected-index marker. */
+        {
+            int lineX = w / 4;
+            int lineW = w / 2;
+            int markerX = lineX;
+            if (total > 1)
+                markerX += ((position - 1) * lineW) / (total - 1);
+            rmDrawLine(lineX, 386, lineX + lineW, 386,
+                nuldRgbToGs(t->edge, 0x90));
+            rmDrawRect(markerX - 1, 382, 3, 9,
+                nuldRgbToGs(t->accent, 0xF0));
+        }
+
+        nuldTextBox(titleFont, pad + 8, 344, ALIGN_CENTER | ALIGN_VCENTER,
+            w - (pad * 2) - 16, 34, title,
+            nuldRgbToGs(t->text, 0xF0));
     } else if (!appMode) {
         nuldText(bodyFont, w / 2, 268, ALIGN_CENTER | ALIGN_VCENTER,
             isArabic ? "لا توجد ألعاب في القائمة" : "NO GAMES FOUND",
             nuldRgbToGs(t->text2, 0xD0));
-    }
-
-    /* NULD-style centered library indicator. */
-    {
-        const char *view = t->name;
-        int vw = rmUnScaleX(fntCalcDimensions(bodyFont, view)) + 42;
-        int vx = (w - vw) / 2;
-        int vy = h - 92;
-
-        rmDrawRoundedRectWide(vx, vy, vw, 30, 10,
-            nuldRgbToGs(t->panel, 0xD0));
-        rmDrawRoundedRectWide(vx, vy, vw, 30, 10,
-            nuldRgbToGs(t->edge, 0xA0));
-        nuldText(bodyFont, vx + vw / 2, vy + 15,
-            ALIGN_CENTER | ALIGN_VCENTER, view,
-            nuldRgbToGs(t->text, 0xD0));
     }
 
     /* OPL remains the owner of every action and input. */

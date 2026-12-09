@@ -23,14 +23,15 @@ class NuldUiPortRegressionTests(unittest.TestCase):
         self.assertLess(guard, dereference)
 
     def test_nuld_layer_owns_empty_games_state(self) -> None:
-        self.assertIn("if (gPS5ActiveTab == 0)", self.menus)
+        self.assertIn("if (gPS5ActiveTab == 0)", self.themes)
         self.assertIn("NO GAMES FOUND", self.port)
         self.assertIn("current != NULL &&", self.port)
 
-    def test_nuld_adapter_is_called_once_from_native_main_menu_render(self) -> None:
-        self.assertEqual(self.menus.count("nuldUiRenderAdapter("), 1)
-        self.assertIn("nuldUiRenderAdapter(selected_item, selected_item->item->current", self.menus)
-        self.assertNotIn("nuldUiRenderAdapter(", self.themes)
+    def test_nuld_adapter_is_called_once_from_native_items_list_render(self) -> None:
+        self.assertEqual(self.menus.count("nuldUiRenderAdapter("), 0)
+        self.assertEqual(self.themes.count("nuldUiRenderAdapter("), 1)
+        self.assertIn("nuldUiRenderAdapter(menu, item,", self.themes)
+        self.assertIn("supportList->mode == APP_MODE", self.themes)
 
     def test_developer_credit_uses_the_agreed_single_centered_line(self) -> None:
         self.assertIn('"تعريب المطور العراقي"', self.port)
@@ -60,6 +61,13 @@ class NuldUiPortRegressionTests(unittest.TestCase):
         self.assertIn("nuldListPosition(menu, current, &total, !appMode)", self.port)
         self.assertNotIn("position = 1", self.port)
 
+    def test_selected_cover_uses_lightweight_frame_driven_animation(self) -> None:
+        self.assertIn("static unsigned nuldFocusPulse(int frame)", self.port)
+        self.assertIn("int phase = frame % 96", self.port)
+        self.assertIn("nuldFocusPulse(frame)", self.port)
+        self.assertIn("int bob = (frame / 4) % 16", self.port)
+        self.assertIn("nuldDrawChrome(t, x, y, cardW, cardH, offset == 0, frame)", self.port)
+
     def test_footer_hints_match_native_opl_controls(self) -> None:
         self.assertIn('"L1 / R1  التبويبات · ↑ / ↓ الحروف"', self.port)
         self.assertIn('"◀ / ▶  الألعاب"', self.port)
@@ -68,9 +76,17 @@ class NuldUiPortRegressionTests(unittest.TestCase):
         self.assertIn("gSelectButton == KEY_CIRCLE", self.port)
         self.assertIn("actionHint", self.port)
 
-    def test_nuld_library_strip_uses_opl_submenu_and_artwork_resolver(self) -> None:
+    def test_nuld_library_strip_uses_seven_opl_backed_curved_covers(self) -> None:
+        self.assertIn("for (offset = -3; offset <= 3; offset++)", self.port)
         self.assertIn("nuldDrawCarousel(menu, current", self.port)
         self.assertIn("nuldDrawSelectedGameArtwork(menu, candidate", self.port)
+        self.assertIn("int centerX = screenW / 2", self.port)
+        self.assertIn("y = top + distance * 9", self.port)
+        self.assertIn("rmDrawLine(lineX, 386, lineX + lineW, 386", self.port)
+        self.assertIn("nuldTextBox(titleFont, pad + 8, 344", self.port)
+        self.assertIn("static void nuldDrawGlassRim(int w, int h, int frame)", self.port)
+        self.assertIn("nuldDrawGlassRim(w, h, frame);", self.port)
+        self.assertIn("nuldRgbToGs(0x9B83FF", self.port)
 
     def test_nuld_carousel_uses_opl_availability_and_alphabet_filters(self) -> None:
         self.assertIn("nuldIsGameItemVisible(menu, candidate)", self.port)

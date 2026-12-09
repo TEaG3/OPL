@@ -4193,7 +4193,22 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
 static void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
 {
     if (gPS5Mode) {
-        drawPS5Launcher(menu, item, elem);
+        /*
+         * Route NULD through the same theme callback used by OPL's native
+         * PS5 launcher. This keeps the presentation in the renderer's normal
+         * frame lifecycle instead of adding a separate post-render pass.
+         *
+         * Keep OPL's menu nodes, support list, navigation and launch handlers;
+         * replace presentation only on the Games tab.
+         */
+        if (gPS5ActiveTab == 0) {
+            item_list_t *supportList = (menu != NULL && menu->item != NULL)
+                ? (item_list_t *)menu->item->userdata : NULL;
+            nuldUiRenderAdapter(menu, item,
+                supportList != NULL && supportList->mode == APP_MODE);
+        } else {
+            drawPS5Launcher(menu, item, elem);
+        }
         return;
     }
 

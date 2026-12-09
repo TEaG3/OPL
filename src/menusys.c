@@ -2883,13 +2883,6 @@ void menuRenderMain(void)
         gTheme->itemsList = gTheme->gamesItemsList;
     }
 
-    /*
-     * NULD owns the main games presentation only. The native PS5 apps and
-     * settings tabs must remain visible and are rendered by OPL itself.
-     * Selection, catalog ownership and launch callbacks stay in OPL.
-     */
-    if (gPS5ActiveTab == 0)
-        nuldUiRenderAdapter(selected_item, selected_item->item->current, list->mode == APP_MODE);
 }
 
 void menuHandleInputMain()
