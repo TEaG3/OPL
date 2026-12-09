@@ -66,7 +66,7 @@ class NuldUiPortRegressionTests(unittest.TestCase):
         self.assertIn("int phase = frame % 96", self.port)
         self.assertIn("nuldFocusPulse(frame)", self.port)
         self.assertIn("int bob = (frame / 4) % 16", self.port)
-        self.assertIn("nuldDrawChrome(t, x, y, cardW, cardH, offset == 0, frame)", self.port)
+        self.assertIn("nuldDrawChrome(t, x, y, cardW, cardH, distance == 0, frame)", self.port)
 
     def test_footer_hints_match_native_opl_controls(self) -> None:
         self.assertIn('"L1 / R1  التبويبات · ↑ / ↓ الحروف"', self.port)
